@@ -297,6 +297,25 @@ static int rbf_installed(const std::string &rbf)
 	return 0;
 }
 
+// "_Console/NES" -> "_Console/NES_20240101.rbf", the newest installed one ("" if none)
+static std::string rbf_path(const std::string &rbf)
+{
+	size_t p = rbf.rfind('/');
+	std::string dir = (p == std::string::npos) ? "" : rbf.substr(0, p);
+	std::string name = lower((p == std::string::npos) ? rbf : rbf.substr(p + 1));
+	std::string best;
+	DIR *d = opendir((std::string(getRootDir()) + "/" + dir).c_str());
+	if (!d) return "";
+	while (struct dirent *de = readdir(d))
+	{
+		std::string f = de->d_name, l = lower(f);
+		if (l.size() < 4 || l.compare(l.size() - 4, 4, ".rbf")) continue;
+		if ((l == name + ".rbf" || !l.compare(0, name.size() + 1, name + "_")) && (best.empty() || lower(best) < l)) best = f;
+	}
+	closedir(d);
+	return best.empty() ? "" : (dir.empty() ? best : dir + "/" + best);
+}
+
 static int dir_has_files(const std::string &path)
 {
 	DIR *d = opendir(path.c_str());
@@ -387,7 +406,8 @@ void fe_games_load(const std::string &ini)
 			if (!sl.exts.empty()) d.slots.push_back(sl);
 		}
 
-		if (!d.rbf.empty() && !d.folders.empty() && !d.slots.empty()) systems.push_back(d);
+		// without slots: a system which only starts its core (fe_games_core_only)
+		if (!d.rbf.empty() && !d.folders.empty()) systems.push_back(d);
 	}
 
 	fprintf(stderr, "frontier: %d systems in %s\n", (int)systems.size(), ini.c_str());
@@ -470,12 +490,40 @@ static void write_folders_cache()
 	rename((path + ".tmp").c_str(), path.c_str());
 }
 
+// the systems which only start their core (no slots) are there when the core is installed, with or
+// without a games folder
+// the folders with games: those of the systems which only start their core don't count (a USB disk
+// with games/ mounted late is waited for)
+static size_t real_folders()
+{
+	size_t n = 0;
+	for (auto &f : folders) if (!fe_games_core_only(f.dir)) n++;
+	return n;
+}
+
+static void add_core_only()
+{
+	for (auto &s : systems)
+	{
+		if (!s.slots.empty() || !rbf_installed(s.rbf)) continue;
+		int known = 0;
+		for (auto &f : folders) if (!strcasecmp(f.dir.c_str(), s.folders[0].c_str())) known = 1;
+		if (known) continue;
+		fe_games_folder f;
+		f.dir = s.folders[0];
+		f.name = s.name;
+		f.id = s.id;
+		f.category = s.category;
+		folders.push_back(f);
+	}
+}
+
 const std::vector<fe_games_folder> &fe_games_folders()
 {
 	// games/ can be a link to a USB disk mounted after MiSTer starts: while
 	// there is nothing, it is read again at most every 2 s for games_wait seconds
 	static time_t last_try = 0;
-	if (scanned && (!folders.empty() || time(0) - last_try < 2 || time(0) - start_t > wait_s)) return folders;
+	if (scanned && (real_folders() > 0 || time(0) - last_try < 2 || time(0) - start_t > wait_s)) return folders;
 	int first = !scanned;
 	scanned = 1;
 	last_try = time(0);
@@ -498,7 +546,11 @@ const std::vector<fe_games_folder> &fe_games_folders()
 
 	std::string games = std::string(getRootDir()) + "/games";
 	DIR *d = opendir(games.c_str());
-	if (!d && game_roots().size() < 2) return folders;
+	if (!d && game_roots().size() < 2)
+	{
+		add_core_only();
+		return folders;
+	}
 
 	while (d)
 	{
@@ -582,6 +634,8 @@ const std::vector<fe_games_folder> &fe_games_folders()
 		closedir(rd);
 	}
 
+	add_core_only();
+
 	// folders of the same system (e.g. MegaDrive and Genesis): show the folder name too
 	std::map<std::string, int> count;
 	for (auto &f : folders) count[f.name]++;
@@ -654,6 +708,12 @@ std::vector<std::string> fe_games_launchers(const std::string &dir)
 	std::vector<std::string> out;
 	for (auto s : systems_of(dir))
 	{
+		if (s->slots.empty())
+		{
+			// a system which only starts its core: the core is its entry
+			std::string rbf = rbf_path(s->rbf);
+			if (!rbf.empty() && std::find(out.begin(), out.end(), rbf) == out.end()) out.push_back(rbf);
+		}
 		for (auto &l : s->launchers)
 		{
 			if (l.back() == '/')
@@ -677,6 +737,13 @@ std::vector<std::string> fe_games_launchers(const std::string &dir)
 		}
 	}
 	return out;
+}
+
+int fe_games_core_only(const std::string &dir)
+{
+	std::vector<const sysdef *> sys = systems_of(dir);
+	for (auto s : sys) if (!s->slots.empty()) return 0;
+	return !sys.empty();
 }
 
 int fe_games_romsets(const std::string &dir)

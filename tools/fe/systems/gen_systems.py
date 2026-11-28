@@ -125,5 +125,15 @@ for sid in sorted(cat, key=str.lower):
         out.append('slot%d=%s,%d,%d,%s' % (i, m.get('method', 'f'), m.get('index', 0), m.get('delay', 1), exts))
     out.append('')
     n += 1
+# the systems the catalog does not have (extra_systems.ini, made by hand), at the end
+import os
+extra = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra_systems.ini'), encoding='utf-8').read().rstrip('\n')
+ids = set(i.lower() for i in re.findall(r'^\[(.+)\]$', '\n'.join(out), re.M))
+for i in re.findall(r'^\[(.+)\]$', extra, re.M):
+    if i.lower() in ids:
+        sys.exit('extra_systems.ini: [%s] is already in the catalog' % i)
+    n += 1
+out.append(extra)
+out.append('')
 open(sys.argv[2], 'w').write('\n'.join(out))
 print('%d systems -> %s' % (n, sys.argv[2]))

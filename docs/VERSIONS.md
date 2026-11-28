@@ -118,6 +118,16 @@ launchers). Coleco Adam and Apple III disks are followed by a reset (`reset=` in
 disks and tapes of other computers which need typed commands (Amstrad, Spectrum, C128...) start with
 the machine at its prompt, because an MGL cannot press keys.
 
+## Systems that only start their core
+
+Every core of the official MiSTer distribution (Console, Computer, Other) is a system, with
+or without games. A core that takes no file from an MGL (Atari ST, Acorn Archimedes, Sharp
+MZ...: Main ignores the files of the MGL for them) or has nothing to load (VT52, Chess...) is
+shown as one entry, the system itself, which starts the core as it is. The system is there as
+soon as the core is installed, and it needs no games folder. Its disks are chosen in the OSD
+of the core (for the Atari ST, with a `TOS.IMG` in `games/AtariST`). The utilities (the
+`_Utility` folder) are in the **MiSTer** entry of the first screen.
+
 ## Arcade and Neo Geo
 
 * **Arcade**: every `.mra` of `_Arcade` is an entry, as in the original

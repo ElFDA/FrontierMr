@@ -419,6 +419,12 @@ static void add_launchers(const std::string &folder, size_t at)
 		size_t slash = l.rfind('/');
 		e.label = l.substr(slash == std::string::npos ? 0 : slash + 1);
 		if (e.label.size() > 4 && !strcasecmp(e.label.c_str() + e.label.size() - 4, ".mgl")) e.label.erase(e.label.size() - 4);
+		else if (e.label.size() > 4 && !strcasecmp(e.label.c_str() + e.label.size() - 4, ".rbf"))
+		{
+			// a system which only starts its core: the name of the system
+			const fe_games_folder *f = fe_games_find(folder);
+			e.label = f ? f->name : e.label.substr(0, e.label.size() - 4);
+		}
 		e.dir = 0;
 		list.push_back(e);
 	}
@@ -701,7 +707,7 @@ static int load_dir(std::string dir, const char *select_name)
 	{
 		std::string folder = sys_folder(dir);
 		// a system in its folders (the computers): its games are not read by title
-		int in_folders = folder_view(folder);
+		int in_folders = folder_view(folder) || fe_games_core_only(folder);
 		if (!in_folders) fe_group_request(folder);
 		const fe_gsystem *s = in_folders ? 0 : fe_group_get(folder);
 		// in its folders, or nothing with a region: only the folders (coming up from them: the list of systems)
@@ -1023,13 +1029,19 @@ static int load_dir(std::string dir, const char *select_name)
 			if (fe_games_romsets(scan_folder)) ScanDirectory(path, SCANF_INIT, "", SCANO_DIR | SCANO_NEOGEO);
 			else ScanDirectory(path, SCANF_INIT, fe_games_exts(scan_folder).c_str(), SCANO_DIR);
 		};
+		// a system which only starts its core: no files to scan, its folder has only the core
+		int core_only = 0;
 		if (is_games_path(dir))
 		{
 			scan_folder = dir.substr(6);
 			scan_folder = scan_folder.substr(0, scan_folder.find('/'));
-			srcs = fe_games_dirs(dir);
-			if (!srcs.empty()) snprintf(path, sizeof(path), "%s", scan_path(srcs[0]).c_str());
-			scan_games();
+			core_only = fe_games_core_only(scan_folder) && dir.find('/', 6) == std::string::npos;
+			if (!core_only)
+			{
+				srcs = fe_games_dirs(dir);
+				if (!srcs.empty()) snprintf(path, sizeof(path), "%s", scan_path(srcs[0]).c_str());
+				scan_games();
+			}
 		}
 		else
 		{
@@ -1037,8 +1049,8 @@ static int load_dir(std::string dir, const char *select_name)
 			ScanDirectory(path, SCANF_INIT, "RBFMRAMGL", SCANO_CORES);
 		}
 
-		int count = flist_nDirEntries();
-		if (!count && dir != FE_MISTER) return 0;
+		int count = core_only ? 0 : flist_nDirEntries();
+		if (!count && dir != FE_MISTER && !core_only) return 0;
 
 		// Arcade from Frontier's root, everything else from "MiSTer"
 		if (dir == FE_MISTER || (!is_games_path(dir) && strncasecmp(dir.c_str(), FE_ARCADE, strlen(FE_ARCADE))))
@@ -1048,7 +1060,7 @@ static int load_dir(std::string dir, const char *select_name)
 		int hide_alt = !in_mister && !strcasecmp(dir.c_str(), FE_ARCADE);
 
 		entries.clear();
-		if (dir == FE_MISTER)
+		if (dir == FE_MISTER || core_only)
 		{
 			add_entry("..", "..", 1);
 		}

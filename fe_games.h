@@ -65,6 +65,10 @@ std::vector<std::string> fe_games_ext_list(const std::string &dir);
 // exist
 std::vector<std::string> fe_games_launchers(const std::string &dir);
 
+// 1 if the systems of the folder have no slot (systems.ini without slotN): the core takes no file from
+// an MGL (Atari ST, Archie...) and it is started as the core it is; its folder has only that entry
+int fe_games_core_only(const std::string &dir);
+
 // 1 if a system of the folder loads romsets (systems.ini romsets=1, Neo Geo):
 // zip files and folders listed in its romsets.xml, browsed like the core does
 // (ScanDirectory with SCANO_NEOGEO)

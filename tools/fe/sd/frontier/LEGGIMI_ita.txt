@@ -439,6 +439,12 @@ GIOCHI PER SISTEMA
   launcher di MeGaLoSorTer). I dischi di Coleco Adam e Apple III sono seguiti da un reset.
   Dischi e cassette degli altri computer che vogliono comandi digitati (Amstrad, Spectrum,
   C128...) partono con la macchina al prompt: l'MGL non puo' premere tasti.
+  Ogni core della distribuzione ufficiale di MiSTer (Console, Computer, Other) e' un
+  sistema, con o senza giochi. Un core che non prende file da un MGL (Atari ST,
+  Acorn Archimedes, Sharp MZ...) o non ha niente da caricare (VT52, Chess...) si vede come
+  una voce sola, il sistema stesso, che avvia il core cosi' com'e': il sistema c'e' appena
+  il core e' installato, senza bisogno della cartella dei giochi. I dischi di questi sistemi
+  si scelgono nell'OSD del core. Le utility (cartella Utility) sono in "MiSTer".
 
 DATI DEI SISTEMI
   Su un sistema (in Computer, Console, Handheld, Other, nei Favorites e in My
