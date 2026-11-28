@@ -6,7 +6,7 @@ Frontier replaces only the game selection screen of the menu core. It lives in
 
 | File | Hooks |
 |---|---|
-| `menu.cpp` | states `MENU_FRONTIER1/2`; `MENU_NONE2` goes to Frontier instead of the core browser; Alt+F12 in a game comes back to it (the "Core" entry opens the core browser as upstream); key autorepeat |
+| `menu.cpp` | states `MENU_FRONTIER1/2`; `MENU_NONE2` goes to Frontier instead of the core browser; "Core" in the OSD of a game and Alt+F12 come back to it; key autorepeat |
 | `video.cpp/.h` | access to the menu framebuffer pages, the CRT mode and the dual HDMI + CRT mode (functions `video_fe_*` at the end of the file) |
 | `input.cpp` | the panic combo L+R+Select+Start (back to the menu from a game) |
 | `fpga_io.cpp` | `menu.rbf` loaded from `frontier/bin`; the update guard before MiSTer restarts or resets (see [UPDATE_PROTECTION.md](UPDATE_PROTECTION.md)) |

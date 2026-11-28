@@ -38,9 +38,10 @@ PRIMA SCHERMATA
   Dopo l'accensione o un riavvio a freddo Frontier parte sempre da questa
   schermata; dopo un gioco o un core riapre la cartella dell'ultimo gioco.
 
-  In un gioco: OSD (F12) -> Core apre l'elenco dei core come nel MiSTer
-  originale (per avviare un altro core); Alt+F12, oppure L+R+Select+Start
-  tenuti premuti 2 secondi sul pad, tornano a Frontier.
+  In un gioco: OSD (F12) -> Core, oppure Alt+F12, oppure L+R+Select+Start
+  tenuti premuti 2 secondi sul pad, tornano a Frontier, sull'ultima
+  schermata. L'elenco dei core del MiSTer originale e' la voce "MiSTer" di
+  questa schermata.
 
 TASTI
   Su/Giu', Sinistra/Destra (pagina)   muoversi nella lista (tenendo premuto

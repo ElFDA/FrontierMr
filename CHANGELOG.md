@@ -4,7 +4,10 @@ All the releases of Frontier, newest first.
 Each release is on the [Releases page](https://github.com/ElFDA/FrontierMr/releases); the text of
 a release is its entry here.
 
-## Unreleased
+## v2026.11.28
+* **"Core" in the OSD of a game goes back to Frontier**, on the last screen, as it used to. For a while it opened the
+  list of the cores of the original MiSTer; that list is now the "MiSTer" entry of the first screen. Alt+F12 and the
+  L+R+Select+Start combo are unchanged.
 * **Neo Geo: romsets in folders**: a folder named like a set of `romsets.xml` (`games/NEOGEO/aof2/`, the files unzipped
   inside) is a game, as the zip of the set already was. Before, such a library showed an almost empty Neo Geo list
   (only the `.neo` files) while the core's browser and "Folders" listed them. The folder can be in any subfolder of

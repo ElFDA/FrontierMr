@@ -71,8 +71,9 @@ and scraped media through updates.
 The scraper (game data, pictures, videos) runs from Frontier: Frontier
 Settings -> Scraper; a single game from its details (X) -> Scrape this game.
 
-In a game: OSD (F12) -> Core opens the list of the cores as usual; Alt+F12,
-or L+R+Select+Start held for 2 seconds on the joypad, goes back to Frontier.
+In a game: OSD (F12) -> Core, Alt+F12, or L+R+Select+Start held for 2 seconds
+on the joypad, goes back to Frontier, on the last screen. The list of the cores
+of the original MiSTer is the "MiSTer" entry of the first screen.
 
 ## MiSTer.ini
 

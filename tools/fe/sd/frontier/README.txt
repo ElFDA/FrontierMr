@@ -32,9 +32,9 @@ MAIN SCREEN
   Frontier always starts on this screen after power on or a cold reboot; after
   a game or a core it reopens the folder of the last game.
 
-  In a game: OSD (F12) -> Core opens the list of the cores as in the original
-  MiSTer (to start another core); Alt+F12, or L+R+Select+Start held for 2
-  seconds on the joypad, goes back to Frontier.
+  In a game: OSD (F12) -> Core, or Alt+F12, or L+R+Select+Start held for 2
+  seconds on the joypad, goes back to Frontier, on the last screen. The list
+  of the cores of the original MiSTer is the "MiSTer" entry of this screen.
 
 CONTROLS
   Up/Down, Left/Right (page)          move in the list (holding Up/Down speeds

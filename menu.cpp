@@ -3014,6 +3014,7 @@ void HandleUI(void)
 			switch (menusub)
 			{
 			case 0:
+				if (frontier_enabled()) { menustate = MENU_CORES1; break; } // FRONTIER: "Core" in a game, back to Frontier
 				SelectFile("", 0, SCANO_CORES, MENU_CORE_FILE_SELECTED1, MENU_COMMON1);
 				menusub = 0;
 				break;
