@@ -6,6 +6,11 @@
 #   (no option)  fetch and report
 #   --try        also rebase onto the newest release in a temporary worktree and build
 #                (the branch frontier is not touched)
+# Exit codes (for scripts):
+#   0   Frontier is on the latest release
+#   10  a newer release exists (with --try: the rebase is clean and the build has no warnings)
+#   11  --try: the rebase has conflicts
+#   12  --try: the build has warnings or errors
 set -e
 cd "$(dirname "$0")/../.."
 root=$(pwd)
@@ -34,7 +39,7 @@ echo
 echo "Upstream commits to the files where Frontier has hooks (// FRONTIER), up to the latest release:"
 git log --format='  %h %ad %s' --date=short "$base..$latest_sha" -- menu.cpp video.cpp video.h input.cpp fpga_io.cpp Makefile || true
 
-[ "$1" == "--try" ] || { echo; echo "Run with --try to test the rebase and the build."; exit 0; }
+[ "$1" == "--try" ] || { echo; echo "Run with --try to test the rebase and the build."; exit 10; }
 
 wt=$(mktemp -d)
 trap 'git worktree remove --force "$wt" 2>/dev/null || true' EXIT
@@ -44,7 +49,7 @@ git update-index --assume-unchanged lib/miniz/ChangeLog.md
 if ! git rebase -q --onto "$latest_sha" "$base" >/dev/null 2>&1; then
 	echo "CONFLICT in: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
 	git rebase --abort
-	exit 1
+	exit 11
 fi
 echo "Rebase onto $latest_sha: no conflicts."
 # the ARM toolchain: MISTER_GCC_INSTALL_DIR in the environment or in tools/fe/env.local.sh
@@ -52,4 +57,4 @@ echo "Rebase onto $latest_sha: no conflicts."
 : "${MISTER_GCC_INSTALL_DIR:?set MISTER_GCC_INSTALL_DIR (folder of the ARM toolchain)}"
 export MISTER_GCC_INSTALL_DIR
 . ./setup_default_toolchain.sh >/dev/null 2>&1
-if make -j"$(nproc)" 2>&1 | grep -E "warning|error"; then echo "Build: warnings/errors above"; else echo "Build: OK, no warnings."; fi
+if make -j"$(nproc)" 2>&1 | grep -E "(warning|error):|\*\*\* "; then echo "Build: warnings/errors above"; exit 12; else echo "Build: OK, no warnings."; exit 10; fi

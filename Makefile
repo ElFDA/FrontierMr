@@ -66,6 +66,11 @@ ifeq ($(PROFILING),1)
 	DFLAGS += -DPROFILING
 endif
 
+# FRONTIER: make FE_LOG=1 BUILDDIR=bin_log -> debug build, frontier/debug.log from the first line of main()
+ifeq ($(FE_LOG),1)
+	DFLAGS += -DFE_DEBUG_LOG_DEFAULT
+endif
+
 $(BUILDDIR)/$(PRJ): $(OBJ)
 	$(Q)$(info $@)
 	$(Q)$(CC) -o $@ $+ $(LFLAGS)

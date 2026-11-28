@@ -34,11 +34,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "scheduler.h"
 #include "osd.h"
 #include "offload.h"
+#include "fe_dbg.h" // FRONTIER
 
 const char *version = "$VER:" VDATE;
 
 int main(int argc, char *argv[])
 {
+	fe_dbg_boot(argc, argv); // FRONTIER: timeline of the start (debug_log=1)
 	// Always pin main worker process to core #1 as core #0 is the
 	// hardware interrupt handler in Linux.  This reduces idle latency
 	// in the main loop by about 6-7x.
@@ -50,6 +52,7 @@ int main(int argc, char *argv[])
 	offload_start();
 
 	fpga_io_init();
+	fe_dbg("fpga_io_init done"); // FRONTIER
 
 	DISKLED_OFF;
 
@@ -69,8 +72,14 @@ int main(int argc, char *argv[])
 		exit(0);
 	}
 
-	FindStorage();
-	user_io_init((argc > 1) ? argv[1] : "",(argc > 2) ? argv[2] : NULL);
+	{
+		FE_DBG_PHASE("FindStorage"); // FRONTIER
+		FindStorage();
+	}
+	{
+		FE_DBG_PHASE("user_io_init"); // FRONTIER
+		user_io_init((argc > 1) ? argv[1] : "",(argc > 2) ? argv[2] : NULL);
+	}
 
 #ifdef USE_SCHEDULER
 	scheduler_init();

@@ -46,6 +46,7 @@
 #include "input.h"
 #include "user_io.h"
 #include "fpga_io.h"
+#include "fe_dbg.h"
 
 #define FE_DISABLE_FILE "frontier.off"
 #define FE_LAST_FILE    "config/frontier_last.txt"
@@ -669,6 +670,7 @@ static std::string scan_path(const std::string &abs)
 
 static int load_dir(std::string dir, const char *select_name)
 {
+	FE_DBG_SCOPE("load_dir", dir);
 	// copies: the caller may pass cur_dir or a name in entries
 	std::string want = select_name ? select_name : "";
 	static char path[1024];
@@ -2062,6 +2064,7 @@ static void present_hdmi()
 
 	struct timespec t0, t1;
 	if (debug) clock_gettime(CLOCK_MONOTONIC, &t0);
+	fe_dbg_once("first Frontier screen is being drawn");
 
 	static std::vector<fe_rect> rects;
 	rects.clear();
@@ -3754,6 +3757,7 @@ int frontier_enabled()
 	static int enabled = -1;
 	if (enabled < 0)
 	{
+		FE_DBG_PHASE("frontier_enabled");
 		migrate_names();
 		enabled = !FileExists(FE_DISABLE_FILE);
 		printf("frontier: %s\n", enabled ? "enabled" : "disabled (" FE_DISABLE_FILE " found)");
@@ -3766,16 +3770,24 @@ void frontier_start()
 	if (!started)
 	{
 		started = 1;
-		fe_update_boot();
-		fe_media_init(fe_root() + "/" FE_DIR);
-		fe_games_load(fe_root() + "/" FE_DIR "/systems.ini");
-		fe_fav_load(fe_root() + "/" FE_DIR "/" FE_FAV_FILE);
-		fe_recent_load(fe_root() + "/" FE_DIR "/" FE_RECENT_FILE);
-		fe_mylists_load(fe_root() + "/" FE_DIR "/" FE_MYLISTS_FILE);
-		fe_scrape_init(getRootDir(), fe_root() + "/" FE_DIR);
-		load_theme();
-		fe_alt_start(getRootDir(), rescan_auto);
-		if (newest_days) fe_newest_scan(getRootDir(), fe_root() + "/" FE_DIR "/" FE_NEWEST_FILE); // the first time: what is there is known
+		{
+			// debug_log=1: the timeline of the start in frontier/debug.log (fe_dbg.h)
+			std::map<std::string, std::string> first_ini = fe_read_ini(fe_root() + "/" FE_DIR "/frontier.ini");
+			fe_dbg_configure(fe_root() + "/" FE_DIR, first_ini.count("debug_log") && atoi(first_ini["debug_log"].c_str()));
+		}
+		FE_DBG_PHASE("frontier_start");
+		{ FE_DBG_PHASE("fe_update_boot"); fe_update_boot(); }
+		{ FE_DBG_PHASE("fe_media_init"); fe_media_init(fe_root() + "/" FE_DIR); }
+		{ FE_DBG_PHASE("fe_games_load"); fe_games_load(fe_root() + "/" FE_DIR "/systems.ini"); }
+		{ FE_DBG_PHASE("lists load"); 
+			fe_fav_load(fe_root() + "/" FE_DIR "/" FE_FAV_FILE);
+			fe_recent_load(fe_root() + "/" FE_DIR "/" FE_RECENT_FILE);
+			fe_mylists_load(fe_root() + "/" FE_DIR "/" FE_MYLISTS_FILE);
+		}
+		{ FE_DBG_PHASE("fe_scrape_init"); fe_scrape_init(getRootDir(), fe_root() + "/" FE_DIR); }
+		{ FE_DBG_PHASE("load_theme"); load_theme(); }
+		{ FE_DBG_PHASE("fe_alt_start"); fe_alt_start(getRootDir(), rescan_auto); }
+		if (newest_days) { FE_DBG_PHASE("fe_newest_scan"); fe_newest_scan(getRootDir(), fe_root() + "/" FE_DIR "/" FE_NEWEST_FILE); } // the first time: what is there is known
 
 		// reopen the folder of the last launched title
 		std::string last;
@@ -3812,8 +3824,11 @@ void frontier_start()
 			done = load_dir(dir.substr(0, sl), sub.c_str()) && sel < (int)entries.size() &&
 				std::find(entries[sel].discs.begin(), entries[sel].discs.end(), sub) != entries[sel].discs.end();
 		}
-		if (!done && !load_dir(dir, file.c_str())) load_dir("", 0);
-		coinop_boot();
+		{
+			FE_DBG_PHASE("first folder", dir);
+			if (!done && !load_dir(dir, file.c_str())) load_dir("", 0);
+		}
+		{ FE_DBG_PHASE("coinop_boot"); coinop_boot(); }
 	}
 
 	if (saver) saver_end(); // OSD closed with the screensaver on (it can't be opened from it)
@@ -3839,6 +3854,7 @@ fe_action frontier_poll(uint32_t key, int menu)
 
 static fe_action poll(uint32_t key, int menu)
 {
+	if (key) fe_dbg_once("first key or button reached Frontier");
 	fe_action ca = coinop_poll(key, menu);
 	if (ca != FE_NONE) return ca;
 

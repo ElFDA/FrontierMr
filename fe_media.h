@@ -41,6 +41,16 @@ std::shared_ptr<fe_bitmap> fe_media_image(const std::string &path, int w, int h,
 // the same, decoded now in the calling thread (theme images)
 std::shared_ptr<fe_bitmap> fe_media_load(const std::string &path, int w, int h, int fit);
 
+// an animated GIF: its frames scaled for w x h with the delay of each one (ms), decoded now
+// in the calling thread; empty if it is not a GIF. A GIF which would take more than 64 MB
+// is cut after the frames which fit.
+struct fe_anim_frame
+{
+	std::shared_ptr<fe_bitmap> bm;
+	int delay_ms = 100;
+};
+std::vector<fe_anim_frame> fe_media_load_gif(const std::string &path, int w, int h, int fit);
+
 // a copy of a bitmap scaled to w x h (stretched)
 std::shared_ptr<fe_bitmap> fe_bitmap_scale(const fe_bitmap &bm, int w, int h);
 

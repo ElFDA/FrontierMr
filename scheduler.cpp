@@ -9,6 +9,7 @@
 #include "osd.h"
 #include "profiling.h"
 #include "video.h"
+#include "fe_dbg.h" // FRONTIER
 
 static cothread_t co_scheduler = nullptr;
 static cothread_t co_poll = nullptr;
@@ -31,6 +32,7 @@ static void scheduler_co_poll(void)
 
 		{
 			SPIKE_SCOPE("co_poll", 1000);
+			fe_dbg_beat(); // FRONTIER
 			user_io_poll();
 			frame_timer();
 			input_poll(0);

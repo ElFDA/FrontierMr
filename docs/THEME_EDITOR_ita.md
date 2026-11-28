@@ -92,10 +92,23 @@ esempio `mytheme`.
    `frontier.ini`.
 3. Premi F5 in Frontier per ricaricarlo. Modifica, salva, copia di nuovo, F5.
 
+## Animazioni: GIF e fotogrammi PNG
+
+Un'immagine può essere una GIF animata (`src=img/fuoco.gif`: Frontier la riproduce con
+i tempi del file, `fps=` fissa invece la velocità) o una sequenza di file PNG in ordine
+di nome (`src=img/fuoco_f*.png`, `fps=` 10 di default, 30 al massimo). Entrambe stanno in
+memoria come immagini: larghezza × altezza × 4 byte × fotogrammi (200×200 e 30
+fotogrammi sono 5 MB), e una GIF oltre 64 MB viene tagliata: un'animazione grande è meglio
+come video. L'anteprima dell'editor le riproduce. **Converti in fotogrammi PNG** (pulsante
+nel pannello di un'immagine con una GIF, tasto destro sulla GIF nella scheda Assets, oppure
+**File → Aggiungi GIF come fotogrammi PNG…** per una GIF in qualsiasi punto del disco) crea
+`img/<nome>_f000.png`, ... e l'immagine li riproduce agli fps della GIF: serve con un Frontier
+anteriore al supporto delle GIF. La GIF resta nella cartella.
+
 ## Limiti
 
-* L'anteprima è approssimata e le animazioni (dissolvenze, scorrimento,
-  fotogrammi, video) non sono animate.
+* L'anteprima è approssimata: dissolvenze, scorrimento e video non sono animati;
+  le GIF e i fotogrammi PNG (`src=img/fuoco_f*.png`, con `fps`) sì.
 * I font fuori dalla cartella aperta (per esempio `../simple/fonts/`) nell'editor
   si vedono in sans-serif: copiali in una cartella `fonts/` del tema e punta
   `font` lì; funziona anche sul MiSTer.

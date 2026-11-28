@@ -385,7 +385,9 @@ GAMES BY SYSTEM
   Neo Geo (romsets=1 in systems.ini): the names have no region, the romsets
   are used as the core does: .neo files with the setname at the end of the
   name ("3 Count Bout (3countb).neo") and the zip files listed in
-  games/NEOGEO/romsets.xml (3countb.zip -> "3 Count Bout"). Same title = one
+  games/NEOGEO/romsets.xml (3countb.zip -> "3 Count Bout"); a folder named
+  like a set of romsets.xml with the files unzipped inside (3countb/) is a
+  game as well, in any folder of NEOGEO except "Extra". Same title = one
   entry, with .neo, zip, "set 2" and AES version in the details (the .neo
   starts); different titles of the same romset are linked. In "Folders" zip
   and .neo files are shown with the names of romsets.xml, as in the core's
@@ -708,12 +710,25 @@ SCRIPTS (F12 -> Scripts)
   The scraper runs from Frontier Settings -> Scraper (see SCRAPER FROM
   FRONTIER); the frontier_scrape script of older versions is removed.
 
+SLOW START
+  If MiSTer takes long to be usable after the power on or after Frontier is
+  installed: debug_log=1 in frontier.ini (Frontier Settings has no entry for it)
+  and restart MiSTer. frontier/debug.log gets, with the time of each line: the
+  steps of the start (MiSTer, the games folders, the theme, the first screen), the
+  steps which last 30 ms or more ("SLOW"), the moments when MiSTer stops answering
+  for more than 1.5 s ("stalled", with the step it is in, what the kernel says it
+  waits for -- D = disk or network share -- and the processes which use the CPU) and
+  the load every few seconds. Send the file to the author, then put debug_log=0:
+  with it on, the messages of MiSTer do not appear on the screen of a console but
+  in the file only (which is kept under 2 MB, the old part is debug.log.old).
+
 THIS FOLDER (/media/fat/frontier)
   favorites.txt     Favorites (see above)
   recent.txt        Recent (see above)
   mylists.ini       My Lists (see above)
   frontier.ini      theme=<theme name> (see THEMES; none = plain look)
                     fps=30 (animations)   debug=1 (drawing times on stderr)
+                    debug_log=1 (frontier/debug.log, see SLOW START)
                     regions=, exclude_dirs=, rescan=, crt=, crt_width=, crt_height=,
                     crt_hpos=, crt_vpos=, recent=, screensaver=... (see the comments)
   systems.ini       systems: folder in games/ -> core and MGL parameters
@@ -811,6 +826,12 @@ MAKING A THEME
   loads .ini files of other themes with "Import .ini". "text layout" in the
   toolbar shows the theme as with Text layout ON (key layout=, see TEXT
   LAYOUT).
+  A picture can be animated: src=img/fire.gif (an animated GIF, played with the delays of
+  its file; fps=N makes each frame last 1/N s) or src=img/fire_f*.png (PNG files in name
+  order, fps= 10 by default). The frames are kept in memory (width x height x 4 bytes x
+  frames: 200x200 pixels with 30 frames are 5 MB; a GIF above 64 MB is cut), so for a big
+  animation use a video. The editor plays both and "Convert to PNG frames" turns a GIF
+  into the PNG files (older Frontier versions read only those).
   THEME_GUIDE.txt (in this folder) rebuilds the City Pop theme step by step.
   The theme keys are described at the top of themes/simple/theme.ini.
 

@@ -41,3 +41,5 @@ tools/fe/sd/frontier/scraper/ss_dev.key
 
 # Frontier: assets for the themes (local; they reach GitHub only copied into a published theme)
 tools/fe/theme_assets/
+/bin_log
+tools/fe/telegram.local.sh

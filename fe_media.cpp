@@ -22,6 +22,7 @@
 #include <algorithm>
 
 #include "fe_media.h"
+#include "fe_gif.h"
 #include "sxmlc.h"
 
 #ifdef FE_PREVIEW
@@ -499,6 +500,12 @@ static int decode(const std::string &path, int need_w, int need_h, int &w, int &
 
 	if (data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') return decode_png(data, w, h, px);
 	if (data[0] == 0xFF && data[1] == 0xD8) return decode_jpeg(data, need_w, need_h, w, h, px);
+	if (!memcmp(data.data(), "GIF8", 4))
+	{
+		// a GIF used as a still picture: its first frame (the animation: fe_media_load_gif)
+		fe_gif_decode(data, &w, &h, [&](const uint32_t *f, int) { px.assign(f, f + (size_t)w * h); return 0; });
+		return !px.empty();
+	}
 	return 0;
 }
 
@@ -642,6 +649,40 @@ static std::shared_ptr<fe_bitmap> load_bitmap(const std::string &path, int w, in
 	std::shared_ptr<fe_bitmap> bm = fit_bitmap(px, sw, sh, w, h, fit);
 	fprintf(stderr, "frontier: image %s %dx%d -> %dx%d, %d ms\n", path.c_str(), sw, sh, bm->w, bm->h, (int)(now_ms() - t0));
 	return bm;
+}
+
+// animated GIF: every frame scaled for w x h as soon as it is decoded; the total is limited
+// (a long GIF in a big element would fill the memory), the first frames are kept
+std::vector<fe_anim_frame> fe_media_load_gif(const std::string &path, int w, int h, int fit)
+{
+	std::vector<fe_anim_frame> out;
+	std::vector<uint8_t> data;
+	if (w <= 0 || h <= 0 || !read_file(path, data) || data.size() < 14 || memcmp(data.data(), "GIF8", 4)) return out;
+
+	uint64_t t0 = now_ms();
+	const size_t MAX_ANIM_BYTES = 64 << 20;
+	size_t bytes = 0;
+	int sw = 0, sh = 0, total = 0, dropped = 0;
+	total = fe_gif_decode(data, &sw, &sh, [&](const uint32_t *f, int ms)
+	{
+		std::vector<uint32_t> px(f, f + (size_t)sw * sh);
+		fe_anim_frame a;
+		a.bm = fit_bitmap(px, sw, sh, w, h, fit);
+		a.delay_ms = ms;
+		size_t b = a.bm->px.size() * 4;
+		if (bytes + b > MAX_ANIM_BYTES)
+		{
+			dropped = 1;
+			return 0;
+		}
+		bytes += b;
+		out.push_back(a);
+		return 1;
+	});
+	fprintf(stderr, "frontier: gif %s %dx%d, %d frames -> %dx%d, %d ms%s\n", path.c_str(), sw, sh, (int)out.size(), w, h,
+		(int)(now_ms() - t0), dropped ? " (cut: too big for the memory, use a smaller element or fewer frames)" : "");
+	(void)total;
+	return out;
 }
 
 /////////////////////////////////////////////////////////////////////////////

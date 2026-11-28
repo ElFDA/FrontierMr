@@ -333,5 +333,29 @@ class ScrapeTests(unittest.TestCase):
         self.assertNotIn('as they were', self.out)
 
 
+class RomsetFolderTests(unittest.TestCase):
+    """Neo Geo: a folder named like a set of romsets.xml (files unzipped inside) is a game as its zip"""
+
+    def test_folders_are_games(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            neo = Path(tmp) / 'games/Neogeo'  # the case of the folder on the disk doesn't matter
+            for d in ('aof2', '3countb', 'hidden1', 'Extra/aof2', 'Other/Deep/kof98'):
+                (neo / d).mkdir(parents=True)
+                (neo / d / 'prom').write_text('x')
+            (neo / 'romsets.xml').write_text(
+                '<romsets><romset name="aof2" altname="Art of Fighting 2"/>'
+                '<romset name="3countb" altname="3 Count Bout"/><romset name="kof98" altname="The King of Fighters \'98"/>'
+                '<romset name="hidden1" altname="Hidden" hide="yes"/></romsets>')
+            spec = importlib.util.spec_from_file_location('fe_scrape_romsets', SCRAPER)
+            F = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(F)
+            games = F.list_romsets(tmp, 'Neogeo', ['USA', 'World'])
+        got = {g.title: (g.setname, g.versions, g.size) for g in games}
+        self.assertEqual(sorted(got), ['3 Count Bout', 'Art of Fighting 2', "The King of Fighters '98"])
+        self.assertEqual(got['Art of Fighting 2'], ('aof2', [('aof2', './aof2')], None))  # a folder has no size
+        self.assertEqual(got["The King of Fighters '98"][1], [('kof98', './kof98')])  # in a subfolder: also
+        # "Extra" is left out (aof2 there doesn't count), a hidden set is not a game
+
+
 if __name__ == '__main__':
     unittest.main()

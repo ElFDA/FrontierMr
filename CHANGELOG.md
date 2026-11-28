@@ -5,6 +5,18 @@ Each release is on the [Releases page](https://github.com/ElFDA/FrontierMr/relea
 a release is its entry here.
 
 ## Unreleased
+* **Neo Geo: romsets in folders**: a folder named like a set of `romsets.xml` (`games/NEOGEO/aof2/`, the files unzipped
+  inside) is a game, as the zip of the set already was. Before, such a library showed an almost empty Neo Geo list
+  (only the `.neo` files) while the core's browser and "Folders" listed them. The folder can be in any subfolder of
+  `NEOGEO` (not in `Extra`); the scraper lists them too. The saved lists of the Neo Geo are read again once.
+* **Animated GIFs in the themes**: a picture of a theme can be `src=img/fire.gif`. Frontier decodes it with its own
+  decoder (no library; transparency, interlacing, disposal methods and the delay of every frame) and plays it in a loop
+  with the delays of the file, or at `fps=` if the theme gives it. The frames are scaled to the size of the picture when
+  the theme loads and kept in memory (a GIF which would take more than 64 MB is cut); `src=img/fire_f*.png` frames work
+  as before. A GIF used as a still picture (a background) shows its first frame.
+* **Theme editor 0.3.3: GIF to PNG frames**: **Convert to PNG frames** (panel of a picture with a GIF, right click on a
+  GIF in Assets, **File → Add GIF as PNG frames…**) makes `img/<name>_f000.png`, ... and the picture plays them at the
+  fps of the GIF, for a Frontier older than the GIF support. The preview plays PNG frames and follows `fps=` on GIFs.
 * **Theme editor program for macOS: the menus are back** (version 0.3.2): File, Edit, View, Variant and Help
   were missing on macOS; they are now in the system menu bar, with the Cmd shortcuts (on Windows and Linux
   they are buttons with a menu in the top bar).

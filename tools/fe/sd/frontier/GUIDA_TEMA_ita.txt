@@ -693,3 +693,24 @@ PASSO 8 - LE VARIANTI SCURA E BLU
     sugli elementi sullo sfondo (title, position, name, maker, genre,
       players, stars): shadow=#002967, color=#3C6BB1 -> #F5F7FF,
       #585858 -> #DCE6F7, #747474 -> #B4C8EA, #EC76B2 -> #FFA3D9
+
+PASSO 9 - ANIMAZIONI (GIF E FOTOGRAMMI)
+  City Pop non ne ha, ma qualsiasi immagine puo' muoversi:
+    src=img/fuoco.gif      una GIF animata: Frontier la riproduce con i tempi
+                           del file, in loop; fps=N mostra ogni fotogramma per
+                           1/N secondo
+    src=img/fuoco_f*.png   file PNG in ordine di nome (fuoco_f000.png,
+                           fuoco_f001.png, ...), fps= fotogrammi al secondo
+                           (10 di default, 30 al massimo)
+  I fotogrammi vengono decodificati al caricamento del tema e tenuti in
+  memoria: larghezza x altezza x 4 byte x fotogrammi alla dimensione reale
+  sullo schermo (200x200 pixel e 30 fotogrammi: 5 MB; la stessa immagine su
+  uno schermo 1080p ne occupa piu' del doppio). Una GIF oltre 64 MB viene
+  tagliata dopo i fotogrammi che ci stanno; per un'animazione grande usa un
+  elemento video (mp4).
+  Nell'editor l'anteprima riproduce entrambe. Su un livello con una GIF il
+  pannello ha "Converti in fotogrammi PNG" (anche: tasto destro sulla GIF in
+  Assets, File > Aggiungi GIF come fotogrammi PNG): crea img/<nome>_f000.png,
+  ... e il livello li riproduce agli fps della GIF; serve con un Frontier
+  anteriore al supporto delle GIF, o per condividere un'animazione come
+  semplici file PNG.

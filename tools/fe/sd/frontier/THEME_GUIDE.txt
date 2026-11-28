@@ -686,3 +686,22 @@ STEP 8 - THE DARK AND BLUE VARIANTS
     on the elements on the background (title, position, name, maker, genre,
       players, stars): shadow=#002967, color=#3C6BB1 -> #F5F7FF,
       #585858 -> #DCE6F7, #747474 -> #B4C8EA, #EC76B2 -> #FFA3D9
+
+STEP 9 - ANIMATIONS (GIF AND FRAMES)
+  City Pop has none, but any picture can move:
+    src=img/fire.gif       an animated GIF: Frontier plays it with the delays of
+                           the file, in a loop; fps=N shows every frame for
+                           1/N second instead
+    src=img/fire_f*.png    PNG files in name order (fire_f000.png,
+                           fire_f001.png, ...), fps= frames per second (10 by
+                           default, 30 at most)
+  The frames are decoded when the theme is loaded and kept in memory: width x
+  height x 4 bytes x frames at the real size on the screen (200x200 pixels
+  and 30 frames: 5 MB; the same picture on a 1080p screen is more than twice
+  that). A GIF above 64 MB is cut after the frames which fit; for a big
+  animation use a video element (mp4) instead.
+  In the editor the preview plays both. On a layer with a GIF the panel has
+  "Convert to PNG frames" (also: right click on the GIF in Assets, File >
+  Add GIF as PNG frames): it makes img/<name>_f000.png, ... and the layer
+  plays them at the fps of the GIF; use it with a Frontier older than the GIF
+  support, or to share an animation as plain PNG files.

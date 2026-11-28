@@ -47,7 +47,7 @@ except ImportError:   # first frames of the videos are then not shown
     QMediaPlayer = QVideoSink = None
 
 IS_MAC = sys.platform == 'darwin'   # menus in the system menu bar, shortcuts shown by macOS
-APP_VERSION = '0.3.2'   # counter: after x.x.9 the next ten starts (0.2.9 -> 0.3.0)
+APP_VERSION = '0.3.3'   # counter: after x.x.9 the next ten starts (0.2.9 -> 0.3.0)
 
 # ======================================================================
 # Language: automatic from the system (Italian or English), or chosen in View > Language
@@ -196,6 +196,17 @@ IT = {
     'Now in the preview: hidden by the layout': "Ora nell'anteprima: nascosto dal layout",
     'Advanced conditions': 'Condizioni avanzate',
     'Raw if / ifnot. "if" = visible if the text is not empty, "ifnot" = visible if it is empty. You can mix variables, e.g. ${a}${b}.': 'if / ifnot in forma grezza. "if" = visibile se il testo non è vuoto, "ifnot" = visibile se è vuoto. Si possono mescolare variabili, es. ${a}${b}.',
+    'Convert to PNG frames': 'Converti in fotogrammi PNG',
+    'Makes img/<name>_f000.png, ... from the GIF, and this picture plays them (src with * and fps). The GIF stays in the folder.': "Crea img/<nome>_f000.png, ... dalla GIF e questa immagine li riproduce (src con * e fps). La GIF resta nella cartella.",
+    'GIF: Frontier plays it with the delays of the file ({0} frames, about {1} MB of memory in this rectangle at the base size); fps= shows every frame for 1/fps s instead. It needs a Frontier with GIF support: with an older one, or to use less memory, convert it to PNG frames.': "GIF: Frontier la riproduce con i tempi del file ({0} fotogrammi, circa {1} MB di memoria in questo rettangolo alla dimensione di base); con fps= ogni fotogramma dura 1/fps s. Serve un Frontier con il supporto alle GIF: con uno più vecchio, o per usare meno memoria, convertila in fotogrammi PNG.",
+    'Add GIF as PNG frames…': 'Aggiungi GIF come fotogrammi PNG…',
+    'Add GIF as PNG frames': 'Aggiungi GIF come fotogrammi PNG',
+    'GIF animations': 'Animazioni GIF',
+    'This GIF has one frame or cannot be read: nothing to convert': 'Questa GIF ha un solo fotogramma o non si legge: niente da convertire',
+    '{0} frames named {1} already exist. Replace them?': 'Esistono già {0} fotogrammi chiamati {1}. Sostituirli?',
+    '{0} frames made: {1}, the picture uses them at {2} fps': '{0} fotogrammi creati: {1}, l\'immagine li usa a {2} fps',
+    '{0} frames made: {1}: use it as src with fps={2}': '{0} fotogrammi creati: {1}: usalo come src con fps={2}',
+    ' (the GIF has different delays, this is their average: Frontier plays the GIF itself with the exact ones)': ' (la GIF ha tempi diversi, questa è la media: Frontier riproduce la GIF stessa con quelli esatti)',
     'Animate GIF': 'Anima GIF',
     'Animate GIFs': 'Anima le GIF',
     'Plays the animated GIFs in the preview (off = first frame, lighter on the computer)': "Riproduce le GIF animate nell'anteprima (spento = primo fotogramma, più leggero per il computer)",
@@ -836,6 +847,22 @@ def placeholder(kind):
     return img
 
 
+def read_gif(path):
+    """([(QImage, ms)], total ms) of an animated GIF, every frame whole (as Qt composes it); None if it has one frame."""
+    r = QImageReader(path)
+    if not (r.supportsAnimation() and r.imageCount() != 1):
+        return None
+    frames, total = [], 0
+    while r.canRead() and len(frames) < 400:
+        fr = r.read()
+        if fr.isNull():
+            break
+        dur = max(20, r.nextImageDelay() or 100)
+        frames.append((fr.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied), dur))
+        total += dur
+    return (frames, total) if len(frames) > 1 else None
+
+
 class Media(QObject):
     """Pictures, GIF frames, fonts and first frames of the videos of the open theme, loaded once."""
     changed = Signal()
@@ -860,28 +887,22 @@ class Media(QObject):
             img = QImage(path)
             self.images[path] = None if img.isNull() else img.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
             if path.lower().endswith('.gif'):
-                r = QImageReader(path)
-                if r.supportsAnimation() and r.imageCount() != 1:
-                    frames, total = [], 0
-                    while r.canRead() and len(frames) < 400:
-                        fr = r.read()
-                        if fr.isNull():
-                            break
-                        dur = max(20, r.nextImageDelay() or 100)
-                        frames.append((fr.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied), dur))
-                        total += dur
-                    if len(frames) > 1:
-                        self.gifs[path] = (frames, total)
+                g = read_gif(path)
+                if g:
+                    self.gifs[path] = g
         return self.images[path]
 
-    def frame(self, path, img, animate, now_ms):
-        """The frame of a GIF for this moment (the first one when the animation is off). Returns (image, animated)."""
+    def frame(self, path, img, animate, now_ms, fps=0):
+        """The frame of a GIF for this moment (the first one when the animation is off). Returns (image, animated).
+        fps = fps= of the element: every frame is shown 1/fps s, as Frontier does (else the delays of the file)."""
         g = self.gifs.get(path)
         if not g:
             return img, False
         frames, total = g
         if not animate:
             return frames[0][0], False
+        if fps > 0:
+            return frames[int(now_ms * fps / 1000) % len(frames)][0], True
         t = now_ms % total
         for fr, dur in frames:
             if t < dur:
@@ -1037,8 +1058,8 @@ class SceneDrawer:
         for el in theme['elements']:
             self.element(p, theme, el, variables, files, text_layout, animate, now_ms, rot(el) if rot else None)
 
-    def _frame(self, path, img, animate, now_ms):
-        fr, anim = self.media.frame(path, img, animate, now_ms)
+    def _frame(self, path, img, animate, now_ms, fps=0):
+        fr, anim = self.media.frame(path, img, animate, now_ms, fps)
         if anim:
             self.animating = True
         return fr
@@ -1090,7 +1111,17 @@ class SceneDrawer:
         if src.startswith('@'):
             img = placeholder(src[1:])
         elif src:
-            rel = (files.glob(src) or [''])[0] if '*' in src else src
+            fps = int(num(pr.get('fps'), 0) or 0)
+            if '*' in src:
+                # frames of an animation (img/walk_f*.png): one per 1/fps s (10 by default), the first one when it is off
+                seq = files.glob(src)
+                rel = ''
+                if seq:
+                    rel = seq[int(now_ms * (fps or 10) / 1000) % len(seq)] if animate and len(seq) > 1 else seq[0]
+                    if animate and len(seq) > 1:
+                        self.animating = True
+            else:
+                rel = src
             path = files.abs(rel) if rel else None
             if path and VIDEO_RE.search(path):   # a video of the theme: its first frame stands for it
                 rec = self.media.video(path)
@@ -1099,7 +1130,7 @@ class SceneDrawer:
             elif path:
                 img = self.media.image(path)
                 if img is not None:
-                    img = self._frame(path, img, animate, now_ms)
+                    img = self._frame(path, img, animate, now_ms, fps)
                 missing = img is None
             else:
                 missing = True
@@ -1789,7 +1820,7 @@ HELP = {
 <li><b>Assets</b>: double-click a picture to apply it to the selected element (or to the background if nothing is selected); double-click a font to apply it. <b>Picture</b>, <b>Video</b> and <b>Font</b> (also in the File menu) copy the files you pick into the theme folder (<code>img/</code>, <code>video/</code> and <code>fonts/</code>), so the theme carries everything it needs to the MiSTer. Fonts of another theme (e.g. <code>../simple/fonts/</code>) are shown in the preview when that theme is next to this one, as on the MiSTer.</li>
 <li><b>Load .ini</b> brings .ini files of a theme into the editor (e.g. those of another theme, into the open folder whose pictures and fonts are used): <code>theme.ini</code>, <code>theme_43.ini</code>, <code>detail.ini</code>, … by their name, any other name into the current variant.</li>
 <li>Coordinates in "base" units (e.g. 1280×720), scaled to the real screen. <code>size</code> of the texts = font height in base px.</li>
-<li>The preview is approximate: to see it for real copy the theme folder to <code>/media/fat/frontier/themes/</code> on the MiSTer, set <code>theme=&lt;name&gt;</code> in <code>frontier.ini</code> and press F5 in Frontier. Animations (fades, scrolling, frames, video) are not animated here; animated GIFs are.</li>
+<li>The preview is approximate: to see it for real copy the theme folder to <code>/media/fat/frontier/themes/</code> on the MiSTer, set <code>theme=&lt;name&gt;</code> in <code>frontier.ini</code> and press F5 in Frontier. Fades, scrolling and video are not animated here; animated GIFs and PNG frames (src with *) are.</li>
 <li>Unsaved work is kept: after a crash the start screen offers <b>Restore unsaved work</b>.</li>
 </ul>
 <h4>Shortcuts</h4>
@@ -1820,7 +1851,7 @@ HELP = {
 <li><b>Risorse</b>: doppio click su un'immagine per applicarla all'elemento selezionato (o allo sfondo se non c'è selezione); doppio click su un font per applicarlo. <b>Immagine</b>, <b>Video</b> e <b>Font</b> (anche nel menu File) copiano i file scelti nella cartella del tema (<code>img/</code>, <code>video/</code> e <code>fonts/</code>), così il tema porta sul MiSTer tutto quello che gli serve. I font di un altro tema (per esempio <code>../simple/fonts/</code>) si vedono nell'anteprima quando quel tema è accanto a questo, come sul MiSTer.</li>
 <li><b>Carica .ini</b> porta nell'editor i file .ini di un tema (per esempio quelli di un altro tema, nella cartella aperta di cui si usano immagini e font): <code>theme.ini</code>, <code>theme_43.ini</code>, <code>detail.ini</code>, … in base al nome, qualsiasi altro nome va nella variante corrente.</li>
 <li>Coordinate in unità "base" (es. 1280×720), scalate sullo schermo reale. <code>size</code> dei testi = altezza del font in px base.</li>
-<li>L'anteprima è approssimata: per vederla davvero copia la cartella del tema in <code>/media/fat/frontier/themes/</code> sul MiSTer, imposta <code>theme=&lt;nome&gt;</code> in <code>frontier.ini</code> e premi F5 in Frontier. Dissolvenze, scorrimenti, fotogrammi e video qui non sono animati; le GIF animate sì.</li>
+<li>L'anteprima è approssimata: per vederla davvero copia la cartella del tema in <code>/media/fat/frontier/themes/</code> sul MiSTer, imposta <code>theme=&lt;nome&gt;</code> in <code>frontier.ini</code> e premi F5 in Frontier. Dissolvenze, scorrimenti e video qui non sono animati; le GIF animate e i fotogrammi PNG (src con *) sì.</li>
 <li>Il lavoro non salvato viene conservato: dopo un blocco la schermata iniziale propone <b>Recupera il lavoro non salvato</b>.</li>
 </ul>
 <h4>Scorciatoie</h4>
@@ -1843,6 +1874,11 @@ HELP = {
 NEWS = {
     'en': '''
 <h3>What's new in version %s</h3>
+<h4>0.3.3</h4>
+<ul>
+<li><b>GIF animations</b>: Frontier now plays animated GIFs in a theme (<code>src=img/fire.gif</code>, with the delays of the file, or <code>fps=</code>). The preview follows them, and also PNG frames (<code>src=img/fire_f*.png</code>, <code>fps</code>).</li>
+<li><b>Convert to PNG frames</b> (panel of a picture with a GIF, right click on a GIF in Assets, File &gt; Add GIF as PNG frames): makes <code>img/&lt;name&gt;_f000.png</code>, ... and the picture plays them, for a Frontier without GIF support.</li>
+</ul>
 <h4>0.3.2</h4>
 <ul>
 <li>On macOS the menus (File, Edit, View, Variant, Help) are in the system menu bar at the top of the screen, with the usual Cmd shortcuts; before, they were missing there.</li>
@@ -1862,6 +1898,11 @@ NEWS = {
 ''',
     'it': '''
 <h3>Novità della versione %s</h3>
+<h4>0.3.3</h4>
+<ul>
+<li><b>Animazioni GIF</b>: Frontier ora riproduce le GIF animate in un tema (<code>src=img/fuoco.gif</code>, con i tempi del file, o <code>fps=</code>). L'anteprima le segue, e anche i fotogrammi PNG (<code>src=img/fuoco_f*.png</code>, <code>fps</code>).</li>
+<li><b>Converti in fotogrammi PNG</b> (pannello di un'immagine con una GIF, tasto destro su una GIF in Assets, File &gt; Aggiungi GIF come fotogrammi PNG): crea <code>img/&lt;nome&gt;_f000.png</code>, ... e l'immagine li riproduce, per un Frontier senza il supporto alle GIF.</li>
+</ul>
 <h4>0.3.2</h4>
 <ul>
 <li>Su macOS i menu (File, Modifica, Vista, Variante, Aiuto) sono nella barra dei menu di sistema in alto sullo schermo, con le solite scorciatoie Cmd; prima lì mancavano.</li>
@@ -2539,6 +2580,8 @@ class Editor(QMainWindow):
         self.assets = QListWidget()
         self.assets.setIconSize(QSize(64, 48))
         self.assets.itemDoubleClicked.connect(self._asset_dblclicked)
+        self.assets.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.assets.customContextMenuRequested.connect(self._asset_menu)
         al.addWidget(self.assets)
         af = QWidget()
         af.setObjectName('pfoot')
@@ -2745,7 +2788,8 @@ class Editor(QMainWindow):
                       {'label': tx('Save as ZIP…'), 'run': self.save_zip, 'disabled': not self.theme()}, '-',
                       {'label': tx('Add pictures…'), 'run': lambda: self.pick_assets('img'), 'disabled': not self.theme()},
                       {'label': tx('Add videos…'), 'run': lambda: self.pick_assets('video'), 'disabled': not self.theme()},
-                      {'label': tx('Add fonts…'), 'run': lambda: self.pick_assets('fonts'), 'disabled': not self.theme()}]
+                      {'label': tx('Add fonts…'), 'run': lambda: self.pick_assets('fonts'), 'disabled': not self.theme()},
+                      {'label': tx('Add GIF as PNG frames…'), 'run': self.pick_gif_frames, 'disabled': not self.theme()}]
         elif name == 'Edit':
             items = [{'action': A['undo'], 'key': 'Ctrl+Z', 'disabled': not S['undo']},
                      {'action': A['redo'], 'key': 'Ctrl+Shift+Z', 'disabled': not S['redo']}, '-',
@@ -3433,8 +3477,14 @@ class Editor(QMainWindow):
             b = self._section(box, title)
             for k in keys:
                 self.field(b, k, p.get(k), setter(p, k), color=(t == 'bar' and k == 'background'))
-            if title in ('Picture', 'Video') and re.search(r'\.gif\b', p.get('src') or '', re.I):
-                self._note(b, 'GIF: it is animated only in this preview. Make sure your version of Frontier can read GIF files on the MiSTer; otherwise use a sequence of frames (src with *) and fps.')
+            gif = self.gif_src(el) if title == 'Picture' else ''
+            if gif:
+                n, mb = self.gif_info(gif, p)
+                self._note(b, 'GIF: Frontier plays it with the delays of the file ({0} frames, about {1} MB of memory in this rectangle at the base size); fps= shows every frame for 1/fps s instead. It needs a Frontier with GIF support: with an older one, or to use less memory, convert it to PNG frames.', n, mb)
+                cv = QPushButton(tx('Convert to PNG frames'))
+                cv.setToolTip(tx('Makes img/<name>_f000.png, ... from the GIF, and this picture plays them (src with * and fps). The GIF stays in the folder.'))
+                cv.clicked.connect(lambda _=False, el=el: self.convert_gif(el=el))
+                b.addWidget(cv)
         self._extra_keys(box, p, KEYS['common'] + KEYS.get(t, []))
 
     @staticmethod
@@ -3692,6 +3742,15 @@ class Editor(QMainWindow):
             it.setToolTip(k + '\n' + tx('Double-click: apply to the selection (or as the theme font)'))
             lw.addItem(it)
 
+    def _asset_menu(self, pos):
+        item = self.assets.itemAt(pos)
+        k = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not k or not k.lower().endswith('.gif') or self.files.files.get(k) not in self.media.gifs:
+            return
+        m = QMenu(self)
+        m.addAction(tx('Convert to PNG frames')).triggered.connect(lambda: self.convert_gif(key=k))
+        m.exec(self.assets.viewport().mapToGlobal(pos))
+
     def _asset_dblclicked(self, item):
         k = item.data(Qt.ItemDataRole.UserRole)
         if not k:
@@ -3926,6 +3985,91 @@ class Editor(QMainWindow):
         self.select(min(self.S['sel'], len(self.theme()['elements']) - 1))
 
     # ---- rotation: the theme format has no rotation key, so a picture is turned by baking it into a copy of the file
+    # ---- GIF -> PNG frames
+    def gif_src(self, el):
+        """Key of the animated GIF of the theme which the picture shows (src without variables), else ''."""
+        if not el or (el['props'].get('type') or '').lower() != 'image':
+            return ''
+        src = (el['props'].get('src') or '').strip()
+        if not src or re.search(r'[$@|*]', src):
+            return ''
+        key = norm_path(src)
+        if not key.lower().endswith('.gif') or not self.files.has(key):
+            return ''
+        self.media.image(self.files.files[key])
+        return key if self.files.files[key] in self.media.gifs else ''
+
+    def gif_info(self, key, props):
+        """(frames, MB of memory in the rectangle of the picture at the base size) of a GIF of the theme."""
+        frames = len(self.media.gifs[self.files.files[key]][0])
+        r = parse_rect(props.get('rect'))
+        return frames, max(0.1, round(frames * max(1, r[2]) * max(1, r[3]) * 4 / 1e6, 1))
+
+    def pick_gif_frames(self):
+        if not self.theme():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, tx('Add GIF as PNG frames'), os.path.expanduser('~'), tx('GIF animations') + ' (*.gif)')
+        if path:
+            self.convert_gif(path=path)
+
+    def convert_gif(self, key=None, el=None, path=None):
+        """An animated GIF (a file of the theme by key, or any file by path) becomes the PNG frames img/<name>_f000.png ...
+        of the theme. With el, the picture takes them: src img/<name>_f*.png and fps from the delays of the GIF. The GIF stays."""
+        key = key or (self.gif_src(el) if el else '')
+        path = path or (self.files.files.get(key) if key else None)
+        g = read_gif(path) if path else None
+        if not g:
+            self.alert(tx('This GIF has one frame or cannot be read: nothing to convert') if path else tx('Cannot read {0}', key))
+            return
+        frames, total = g
+        delays = [d for _, d in frames]
+        stem = re.sub(r'[^A-Za-z0-9_.-]+', '_', os.path.splitext(os.path.basename(path))[0]).strip('._') or 'anim'
+        pattern = 'img/' + stem + '_f???.png'
+        old = self.files.glob(pattern)
+        if old and not self.confirm(tx('{0} frames named {1} already exist. Replace them?', len(old), pattern)):
+            return
+        base = self.files.folder or self.tmpdir
+        out = os.path.join(base, 'img')
+        try:
+            os.makedirs(out, exist_ok=True)
+            for k in old:   # a longer old sequence would leave its last frames in the animation
+                full = self.files.files.pop(k)
+                self.media.images.pop(full, None)
+                if os.path.isfile(full) and os.path.commonpath([os.path.abspath(full), os.path.abspath(base)]) == os.path.abspath(base):
+                    os.remove(full)
+            new = {}
+            for i, (fr, _) in enumerate(frames):
+                rel = 'img/%s_f%03d.png' % (stem, i)
+                target = os.path.join(out, '%s_f%03d.png' % (stem, i))
+                if not fr.convertToFormat(QImage.Format.Format_ARGB32).save(target, 'PNG'):
+                    raise OSError(target)
+                new[rel] = target
+        except OSError as e:
+            self.alert(tx('Copy failed: {0}', e))
+            self.refresh_datalists()
+            self.refresh_assets()
+            return
+        self.files.files.update(new)
+        avg = total / len(frames)
+        fps = max(1, min(30, round(1000 / avg)))   # 30 = the animation rate of the menu (max_fps)
+        irregular = max(delays) - min(delays) > max(20, avg * 0.2)
+        if el:
+            self.snapshot()
+            el['props']['src'] = 'img/%s_f*.png' % stem
+            el['props']['fps'] = str(fps)
+        else:
+            self.S['dirty'] = self.S['dirty'] or not self.files.folder
+        self.refresh_datalists()
+        self.refresh_assets()
+        self.refresh_props()
+        self.render()
+        pat = 'img/%s_f*.png' % stem
+        text = tx('{0} frames made: {1}, the picture uses them at {2} fps', len(frames), pat, fps) if el else \
+            tx('{0} frames made: {1}: use it as src with fps={2}', len(frames), pat, fps)
+        if irregular:
+            text += tx(' (the GIF has different delays, this is their average: Frontier plays the GIF itself with the exact ones)')
+        self.flash('{0}', text)
+
     def rotatable_src(self, el):
         """Path of the picture file when the element can be rotated (a PNG or JPG of the theme), else ''."""
         if not el or (el['props'].get('type') or '').lower() != 'image':

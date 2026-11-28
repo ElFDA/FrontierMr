@@ -254,8 +254,8 @@ static std::map<std::string, std::string> read_romsets(const std::string &dir)
 	return out;
 }
 
-// a romset: "Title (tags) (setname).neo", or a zip file of romsets.xml (name =
-// "2020 Super Baseball (set 2)"); 0 if it isn't one
+// a romset: "Title (tags) (setname).neo", or a zip file or a folder (ext empty) of romsets.xml
+// (name = "2020 Super Baseball (set 2)"); 0 if it isn't one
 static int parse_romset(const std::string &stem, const std::string &ext, const std::map<std::string, std::string> &names,
 	std::string &title, fe_grom &r, const std::vector<std::string> &prefs, std::string *setname = 0)
 {
@@ -281,7 +281,7 @@ static int parse_romset(const std::string &stem, const std::string &ext, const s
 		full = it->second;
 		set = lower(stem);
 		r.order = 1;
-		r.label = full + " (" + stem + "." + ext + ")";
+		r.label = full + " (" + stem + (ext.empty() ? "/" : "." + ext) + ")"; // "aof2.zip", or "aof2/" for a folder
 	}
 
 	static const char *excluded[] = { "hack", "translat", "patch", "trainer", "cracked", "pirate" };
@@ -627,7 +627,15 @@ static void walk(const std::string &phys, const std::string &rel, int depth, con
 
 		if (type == DT_DIR)
 		{
-			if (!excl.count(lower(name))) dirs.push_back(name);
+			if (excl.count(lower(name))) continue;
+			// romsets (Neo Geo): a folder with the name of a set of romsets.xml, the files unzipped inside,
+			// is a game as the zip of the set (the core loads it from the folder), not a folder to go into
+			if (romsets && romsets->count(lower(name)))
+			{
+				add_found(files, lower(name), rel + "/" + name, name, depth);
+				continue;
+			}
+			dirs.push_back(name);
 			continue;
 		}
 
@@ -725,7 +733,7 @@ static std::vector<std::string> scan_files(const std::string &dir, const std::se
 		{
 			fe_grom r;
 			std::string title;
-			if (parse_romset(f.second.name, file_ext(f.second.path), names, title, r, none)) out.push_back(f.second.path);
+			if (parse_romset(f.second.name, file_ext(f.second.path.substr(f.second.path.rfind('/') + 1)), names, title, r, none)) out.push_back(f.second.path);
 		}
 		return out;
 	}
@@ -902,11 +910,11 @@ static std::string cache_path(const std::string &dir)
 	return fe_root() + "/frontier/.cache/games_" + dir + ".txt";
 }
 
-// first line of the cache: format (N: romsets with the .neo files without setname and
-// those in zip files) and excluded folders (other ones: the cache is not used)
+// first line of the cache: format (D: romsets with the .neo files without setname, those in zip
+// files and the folders of a set) and excluded folders (other ones: the cache is not used)
 static std::string cache_header(const std::string &dir)
 {
-	std::string h = fe_games_romsets(dir) ? "FEG3N" : "FEG3";
+	std::string h = fe_games_romsets(dir) ? "FEG3D" : "FEG3";
 	for (auto &e : exclude) h += "\t" + e;
 	return h;
 }

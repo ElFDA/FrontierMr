@@ -90,10 +90,23 @@ instance `mytheme`.
    `frontier.ini`.
 3. Press F5 in Frontier to reload it. Edit, save, copy again, F5.
 
+## Animations: GIF and PNG frames
+
+A picture can be an animated GIF (`src=img/fire.gif`: Frontier plays it with the
+delays of the file, `fps=` fixes the rate instead) or a sequence of PNG files in
+name order (`src=img/fire_f*.png`, `fps=` 10 by default, 30 at most). Both are kept in
+memory as pictures: width × height × 4 bytes × frames (200×200 and 30 frames are
+5 MB), and a GIF above 64 MB is cut, so a big animation is better as a video.
+The preview of the editor plays both. **Convert to PNG frames** (button in the
+panel of a picture with a GIF, right click on the GIF in the Assets tab, or
+**File → Add GIF as PNG frames…** for a GIF anywhere on the disk) makes
+`img/<name>_f000.png`, ... and the picture plays them at the fps of the GIF: use it with
+a Frontier older than the GIF support. The GIF stays in the folder.
+
 ## Limits
 
-* The preview is approximate and the animations (fades, scrolling, frames,
-  video) are not animated.
+* The preview is approximate: fades, scrolling and video are not animated;
+  GIF files and PNG frames (`src=img/fire_f*.png`, with `fps`) are.
 * Fonts outside the open folder (for instance `../simple/fonts/`) show as
   sans-serif in the editor: copy them into a `fonts/` folder of your theme and
   point `font` there; it works on the MiSTer too.

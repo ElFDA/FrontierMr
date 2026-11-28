@@ -32,7 +32,15 @@ struct frame
 {
 	std::shared_ptr<fe_bitmap> bm;
 	int x, y;
+	int delay = 0; // GIF: ms of this frame
 };
+
+// src of an image element: a file .gif (the frames and their delays are in the file)
+static int is_gif_src(const std::string &src)
+{
+	size_t n = src.size();
+	return n > 4 && !strcasecmp(src.c_str() + n - 4, ".gif") && src.find("${") == std::string::npos && src.find('|') == std::string::npos;
+}
 
 struct element
 {
@@ -78,6 +86,8 @@ struct element
 	int alpha = 255;
 	std::vector<frame> frames;           // image: animation from files (src with '*')
 	int fps = 10;
+	int fps_set = 0;                     // fps= in the theme: also for a GIF, instead of its delays
+	int gif_ms = 0;                      // GIF: length of the animation
 	int frame_idx = 0;
 	int scroll = SCROLL_NONE;            // text: scrolls when it doesn't fit
 	int scroll_speed = 0;                // canvas pixels per second
@@ -1020,6 +1030,7 @@ static void compile()
 		const char *tr = s.get("transition", "");
 		if (!strncasecmp(tr, "fade", 4)) e.fade_ms = atoi(tr + 4) > 0 ? atoi(tr + 4) : 250;
 		e.fps = std::max(1, s.get_int("fps", 10));
+		e.fps_set = *s.get("fps", "") != 0;
 		const char *sc = s.get("scroll", "");
 		if (!strcasecmp(sc, "horizontal") || !strcasecmp(sc, "marquee")) e.scroll = SCROLL_H;
 		else if (!strcasecmp(sc, "vertical")) e.scroll = SCROLL_V;
@@ -1040,7 +1051,7 @@ static void compile()
 
 		e.dynamic = (e.type == EL_LIST) || e.text.find("${") != std::string::npos ||
 			e.cond_if.find("${") != std::string::npos || e.cond_ifnot.find("${") != std::string::npos ||
-			(e.type == EL_IMAGE && e.text.find('*') != std::string::npos) || e.scroll || e.type == EL_VIDEO;
+			(e.type == EL_IMAGE && (e.text.find('*') != std::string::npos || is_gif_src(e.text))) || e.scroll || e.type == EL_VIDEO;
 		els.push_back(e);
 	}
 
@@ -1118,6 +1129,30 @@ static void layout()
 					e.frames.push_back(f);
 				}
 				globfree(&gl);
+			}
+		}
+		else if (e.type == EL_IMAGE && is_gif_src(e.text))
+		{
+			// animated GIF: one frame per image of the file, shown for its delay
+			e.frames.clear();
+			e.gif_ms = 0;
+			for (auto &g : fe_media_load_gif(theme_path(e.text), e.w, e.h, e.fit))
+			{
+				frame f;
+				f.bm = g.bm;
+				place(e, *f.bm, &f.x, &f.y);
+				int dx, dy;
+				f.bm = crop_alpha(f.bm, dx, dy);
+				f.x += dx;
+				f.y += dy;
+				f.delay = g.delay_ms;
+				e.gif_ms += f.delay;
+				e.frames.push_back(f);
+			}
+			if (e.frames.empty())
+			{
+				fprintf(stderr, "frontier: can't load animation %s\n", theme_path(e.text).c_str());
+				e.dynamic = 0;
 			}
 		}
 		else if (e.type == EL_IMAGE && !e.dynamic)
@@ -1412,7 +1447,21 @@ int fe_render_draw(fe_view &v, uint32_t *buf, int w, int h, int full, std::vecto
 			std::string key;
 			if (e.type == EL_IMAGE && !e.frames.empty())
 			{
-				e.frame_idx = (e.frames.size() > 1) ? (int)((now * e.fps / 1000) % e.frames.size()) : 0;
+				e.frame_idx = 0;
+				if (e.frames.size() > 1)
+				{
+					if (e.gif_ms > 0 && !e.fps_set)
+					{
+						// the delays of the GIF: the frame of this moment of the loop
+						int t = (int)(now % e.gif_ms);
+						while (e.frame_idx < (int)e.frames.size() - 1 && t >= e.frames[e.frame_idx].delay)
+						{
+							t -= e.frames[e.frame_idx].delay;
+							e.frame_idx++;
+						}
+					}
+					else e.frame_idx = (int)((now * e.fps / 1000) % e.frames.size());
+				}
 				if (e.frames.size() > 1 && e.visible) animating = 1;
 				key = "#f" + std::to_string(e.frame_idx);
 			}

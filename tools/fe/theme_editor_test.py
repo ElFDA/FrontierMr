@@ -279,6 +279,63 @@ check(rot.height() > rot.width(), 'rotation: the picture is turned')
 ed.undo()
 check(ed.selected()['props']['src'] == 'img/square.png', 'rotation: Undo')
 
+# ---- GIF: preview with its delays or fps=, conversion to PNG frames (the GIFs are 8x6: red, green, blue)
+import base64  # noqa: E402
+from PySide6.QtGui import QPainter  # noqa: E402
+
+GIF_EVEN = ('R0lGODlhCAAGAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAACAAGAAAIDgABCBxIsKDBgwgTDgwIACH5BAEKAAEALAAAAAAIAAYAgQD/AAAAAAAAAAAAAAgOAAEIHEiwoMGDCBMODAgAIfkEAQoAAQAsAAAAAAgABgCBAAD/AAAAAAAAAAAACA4AAQgcSLCgwYMIEw4MCAA7')
+GIF_UNEVEN = ('R0lGODlhCAAGAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAACAAGAAAIDgABCBxIsKDBgwgTDgwIACH5BAEeAAEALAAAAAAIAAYAgQD/AAAAAAAAAAAAAAgOAAEIHEiwoMGDCBMODAgAIfkEAQoAAQAsAAAAAAgABgCBAAD/AAAAAAAAAAAACA4AAQgcSLCgwYMIEw4MCAA7')
+for name, b64 in (('even.gif', GIF_EVEN), ('uneven.gif', GIF_UNEVEN)):
+    with open(os.path.join(TMP, name), 'wb') as f:
+        f.write(base64.b64decode(b64))
+
+
+def shot(ed_, now_ms, x=25, y=15):
+    """Color of the pixel (x, y) of the variant drawn by the preview at now_ms."""
+    th = ed_.theme()
+    bw, bh = te.parse_base(th['global'].get('base'))
+    img = QImage(bw, bh, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(QColor(0, 0, 0))
+    pt = QPainter(img)
+    te.SceneDrawer(ed_.media).draw(pt, th, {}, ed_.files, animate=True, now_ms=now_ms)
+    pt.end()
+    c = img.pixelColor(x, y)
+    return (c.red(), c.green(), c.blue())
+
+
+ed.add_assets([os.path.join(TMP, 'even.gif'), os.path.join(TMP, 'uneven.gif')], 'img')
+ed.create_element('image', [10, 10, 40, 30], {'src': 'img/uneven.gif', 'fit': 'stretch'})
+el = ed.selected()
+RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+check([shot(ed, t) for t in (50, 200, 350, 450, 520)] == [RED, GREEN, GREEN, BLUE, RED], 'GIF: the preview follows the delays of the file (100, 300, 100 ms)')
+el['props']['fps'] = '4'
+check([shot(ed, t) for t in (100, 300, 600)] == [RED, GREEN, BLUE], 'GIF: fps= replaces the delays (4 fps = 250 ms each)')
+del el['props']['fps']
+
+check(ed.gif_src(el) == 'img/uneven.gif', 'GIF: the picture shows an animated GIF of the theme')
+ed.convert_gif(el=el)
+frames = sorted(k for k in ed.files.files if re.match(r'img/uneven_f\d{3}\.png$', k))
+check(frames == ['img/uneven_f000.png', 'img/uneven_f001.png', 'img/uneven_f002.png'] and all(os.path.isfile(os.path.join(work, k)) for k in frames),
+      'GIF to PNG: one file per frame in img/ of the folder')
+check(el['props']['src'] == 'img/uneven_f*.png' and el['props']['fps'] == '6' and 'img/uneven.gif' in ed.files.files,
+      'GIF to PNG: the picture takes the frames at the average fps (500 ms / 3 frames = 6 fps) and the GIF stays')
+colors = [QImage(os.path.join(work, k)).pixelColor(1, 1).getRgb()[:3] for k in frames]
+check(colors == [RED, GREEN, BLUE], 'GIF to PNG: the frames are red, green, blue')
+check([shot(ed, t) for t in (0, 200, 350)] == [RED, GREEN, BLUE], 'PNG sequence: the preview plays the frames at fps')
+ed.undo()
+check(ed.selected()['props']['src'] == 'img/uneven.gif' and 'fps' not in ed.selected()['props'], 'GIF to PNG: Undo gives back the GIF')
+
+ed.confirm = lambda msg: False
+n_before = len(ed.files.files)
+ed.convert_gif(key='img/uneven.gif')
+check(len(ed.files.files) == n_before, 'GIF to PNG: asked before replacing an existing sequence')
+ed.confirm = lambda msg: True
+ed.convert_gif(key='img/even.gif')
+even = sorted(k for k in ed.files.files if re.match(r'img/even_f\d{3}\.png$', k))
+check(len(even) == 3 and 'img/even_f*.png' not in str(ed.selected()['props']), 'GIF to PNG from the assets: no layer is changed')
+ed.convert_gif(path=os.path.join(TMP, 'even.gif'))   # replaces: no frame is left over
+check(sorted(k for k in ed.files.files if re.match(r'img/even_f\d{3}\.png$', k)) == even, 'GIF to PNG again: the same 3 files')
+
 # ---- New theme in an empty folder, example theme saved into a folder
 newdir = os.path.join(TMP, 'my_theme')
 os.makedirs(newdir)

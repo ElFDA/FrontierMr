@@ -407,7 +407,9 @@ GIOCHI PER SISTEMA
   Neo Geo (romsets=1 in systems.ini): i nomi non hanno la regione, si usano i
   romset come fa il core: i .neo con il setname alla fine del nome
   ("3 Count Bout (3countb).neo") e gli zip elencati in games/NEOGEO/romsets.xml
-  (3countb.zip -> "3 Count Bout"). Stesso titolo = una voce, con .neo, zip,
+  (3countb.zip -> "3 Count Bout"); e' un gioco anche una cartella col nome di
+  un set di romsets.xml con dentro i file non zippati (3countb/), in qualsiasi
+  cartella di NEOGEO tranne "Extra". Stesso titolo = una voce, con .neo, zip,
   "set 2" e versione AES nei dettagli (parte il .neo); titoli diversi dello
   stesso romset sono collegati. In "Folders" zip e .neo si vedono con i nomi
   di romsets.xml, come nel browser del core.
@@ -743,12 +745,25 @@ SCRIPT (F12 -> Scripts)
   Lo scraper si lancia da Frontier Settings -> Scraper (vedi SCRAPER DA
   FRONTIER); lo script frontier_scrape delle versioni precedenti viene tolto.
 
+AVVIO LENTO
+  Se MiSTer ci mette tanto a essere usabile dopo l'accensione o dopo aver installato
+  Frontier: debug_log=1 in frontier.ini (Frontier Settings non ha una voce) e riavvia
+  il MiSTer. frontier/debug.log contiene, con l'ora di ogni riga: i passi
+  dell'avvio (MiSTer, le cartelle dei giochi, il tema, la prima schermata), i passi
+  che durano 30 ms o piu' ("SLOW"), i momenti in cui il MiSTer smette di rispondere
+  per piu' di 1,5 s ("stalled", con il passo in cui si trova, cosa aspetta secondo
+  il kernel -- D = disco o condivisione di rete -- e i processi che usano la CPU) e il
+  carico ogni pochi secondi. Manda il file all'autore, poi rimetti debug_log=0: con
+  l'opzione attiva i messaggi del MiSTer non compaiono sullo schermo di una console ma
+  solo nel file (tenuto sotto i 2 MB, la parte vecchia e' debug.log.old).
+
 QUESTA CARTELLA (/media/fat/frontier)
   favorites.txt     i preferiti (vedi sopra)
   recent.txt        i giochi recenti (vedi sopra)
   mylists.ini       le tue liste (vedi sopra)
   frontier.ini      theme=<nome tema> (vedi TEMI; none = aspetto semplice)
                     fps=30 (animazioni)   debug=1 (tempi di disegno su stderr)
+                    debug_log=1 (frontier/debug.log, vedi AVVIO LENTO)
                     regions=, exclude_dirs=, rescan=, crt=, crt_width=, crt_height=,
                     crt_hpos=, crt_vpos=, recent=, screensaver=... (vedi i commenti, in inglese)
   systems.ini       sistemi: cartella in games/ -> core e parametri MGL
@@ -849,6 +864,13 @@ CREARE UN TEMA
   carica i file .ini di altri temi con "Import .ini". "text layout" nella
   barra mostra il tema come con Text layout ON (chiave layout=, vedi LAYOUT
   TESTUALE).
+  Un'immagine puo' muoversi: src=img/fuoco.gif (una GIF animata, riprodotta con i tempi del
+  suo file; fps=N fa durare ogni fotogramma 1/N s) o src=img/fuoco_f*.png (file PNG in ordine
+  di nome, fps= 10 di default). I fotogrammi stanno in memoria (larghezza x altezza x 4 byte
+  x fotogrammi: 200x200 pixel con 30 fotogrammi sono 5 MB; una GIF oltre 64 MB viene
+  tagliata), quindi per un'animazione grande usa un video. L'editor riproduce entrambe e
+  "Converti in fotogrammi PNG" trasforma una GIF nei file PNG (i Frontier piu' vecchi
+  leggono solo quelli).
   GUIDA_TEMA_ita.txt (in questa cartella) rifa' il tema City Pop passo per
   passo.
   Le chiavi dei temi sono descritte (in inglese) in testa a

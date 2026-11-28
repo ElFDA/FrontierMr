@@ -123,5 +123,6 @@ the machine at its prompt, because an MGL cannot press keys.
 * **Arcade**: every `.mra` of `_Arcade` is an entry, as in the original
   browser; the versions in `_Arcade/_alternatives` are in the details (X).
 * **Neo Geo**: the romsets are used as the core does (`.neo` files with the
-  setname, the zip files of `games/NEOGEO/romsets.xml`); the same title is one
+  setname, the zip files of `games/NEOGEO/romsets.xml` and the folders named
+  like a set of it, with the files unzipped inside); the same title is one
   entry, the `.neo` starts, the others are in the details.

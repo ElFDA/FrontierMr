@@ -17,6 +17,7 @@
 #include "fe_games.h"
 #include "fe_theme.h"
 #include "file_io.h"
+#include "fe_dbg.h"
 
 #define FE_LAUNCH_DIR "frontier/launch"
 
@@ -130,6 +131,7 @@ static int has_entries(const std::string &p)
 // thread, so nothing is kept)
 static std::vector<std::string> game_roots()
 {
+	FE_DBG_SCOPE("game_roots");
 	std::string root = getRootDir();
 	std::vector<std::string> roots = { root + "/games" };
 	if (!merge_on) return roots;
@@ -156,6 +158,7 @@ static std::vector<std::string> game_roots()
 	}
 	for (auto &c : candidates)
 	{
+		FE_DBG_SCOPE("game root", c); // a network share which does not answer stops here
 		if (!is_directory(c) || !has_entries(c)) continue;
 		std::string r = real_path(c);
 		if (std::find(seen.begin(), seen.end(), r) != seen.end()) continue;
@@ -274,6 +277,7 @@ static int rbf_installed(const std::string &rbf)
 	auto it = rbf_dirs.find(dir);
 	if (it == rbf_dirs.end())
 	{
+		FE_DBG_SCOPE("read core folder", dir);
 		std::vector<std::string> files;
 		std::string path = std::string(getRootDir()) + "/" + dir;
 		DIR *d = opendir(path.c_str());
@@ -478,7 +482,16 @@ const std::vector<fe_games_folder> &fe_games_folders()
 	folders.clear();
 
 	// rescan=manual: the list of the last time (systems with games and core)
-	if (first && manual && !force_scan && read_folders_cache()) return folders;
+	if (first && manual && !force_scan)
+	{
+		FE_DBG_PHASE("folders cache");
+		if (read_folders_cache())
+		{
+			fe_dbg("games folders: %d from the cache", (int)folders.size());
+			return folders;
+		}
+	}
+	FE_DBG_PHASE("scan games folders");
 	force_scan = 0;
 	struct timespec t0, t1;
 	clock_gettime(CLOCK_MONOTONIC, &t0);
@@ -492,6 +505,7 @@ const std::vector<fe_games_folder> &fe_games_folders()
 		struct dirent *de = readdir(d);
 		if (!de) break;
 		if (de->d_name[0] == '.') continue;
+		FE_DBG_SCOPE("games folder", de->d_name);
 
 		std::vector<const sysdef *> sys = systems_of(de->d_name);
 		if (sys.empty()) continue;
@@ -548,6 +562,7 @@ const std::vector<fe_games_folder> &fe_games_folders()
 		while (struct dirent *de = readdir(rd))
 		{
 			if (de->d_name[0] == '.') continue;
+			FE_DBG_SCOPE("games folder", roots[i] + "/" + de->d_name);
 			std::vector<const sysdef *> sys = systems_of(de->d_name);
 			if (sys.empty()) continue;
 			int core = 0;

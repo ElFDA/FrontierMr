@@ -128,5 +128,6 @@ la macchina al prompt, perche' un MGL non puo' premere tasti.
 * **Arcade**: ogni `.mra` di `_Arcade` è una voce, come nel browser
   originale; le versioni in `_Arcade/_alternatives` sono nei dettagli (X).
 * **Neo Geo**: i romset si usano come fa il core (file `.neo` con il setname,
-  gli zip di `games/NEOGEO/romsets.xml`); lo stesso titolo è una voce sola,
+  gli zip di `games/NEOGEO/romsets.xml` e le cartelle col nome di un suo set,
+  con dentro i file non zippati); lo stesso titolo è una voce sola,
   parte il `.neo`, gli altri sono nei dettagli.

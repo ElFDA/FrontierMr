@@ -29,11 +29,11 @@ int main(int argc, char **argv)
 	};
 
 	std::vector<fe_entry> entries;
-	entries.push_back({ "..", "..", "", "", 1 });
-	entries.push_back({ "_Alternatives", "Alternatives", "", "", 1 });
-	entries.push_back({ "_Cave CV1000", "Cave CV1000", "", "", 1 });
-	for (auto n : names) entries.push_back({ std::string(n) + ".mra", n, "", "", 0 });
-	entries.push_back({ "jt1942.rbf", "jt1942", "24.08.15", "", 0 });
+	entries.push_back({ "..", "..", "", "", {}, 1 });
+	entries.push_back({ "_Alternatives", "Alternatives", "", "", {}, 1 });
+	entries.push_back({ "_Cave CV1000", "Cave CV1000", "", "", {}, 1 });
+	for (auto n : names) entries.push_back({ std::string(n) + ".mra", n, "", "", {}, 0 });
+	entries.push_back({ "jt1942.rbf", "jt1942", "24.08.15", "", {}, 0 });
 
 	fe_view v;
 	v.entries = &entries;
@@ -104,7 +104,8 @@ int main(int argc, char **argv)
 	std::vector<fe_rect> dirty;
 	// a second frame after 1 s: fades done, scrolling texts not started yet
 	fe_render_draw(v, buf.data(), w, h, 1, dirty);
-	v.time_ms = 1000;
+	const char *ft = getenv("FE_TIME"); // ms of the second frame (animations)
+	v.time_ms = ft ? atoi(ft) : 1000;
 	fe_render_draw(v, buf.data(), w, h, 1, dirty);
 
 	// 240p: lines doubled, as seen on a CRT

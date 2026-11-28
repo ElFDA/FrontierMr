@@ -1040,7 +1040,7 @@ def romset_name(stem, ext, names, regions, by_name=None):
 
 def list_romsets(root, folder, regions):
     """games of a folder of romsets (Neo Geo) as the list of Frontier: .neo files with the
-    setname in the name and zip files of romsets.xml, one game per title; media key = file
+    setname in the name and zip files or folders of romsets.xml, one game per title; media key = file
     name of the version to start, setname for ArcadeDB and ScreenScraper"""
     bases = game_bases(root, folder)
     names = read_romsets(next((os.path.join(b, 'romsets.xml') for b in bases if os.path.isfile(os.path.join(b, 'romsets.xml'))),
@@ -1050,6 +1050,11 @@ def list_romsets(root, folder, regions):
     for d, dirs, files in walk_games(bases):
         dirs[:] = sorted(x for x in dirs if not x.startswith('.') and x.lower() not in EXCLUDE_DIRS)
         depth = depth_in(d, bases)
+        # a folder with the name of a set of romsets.xml (the files unzipped inside) is a game as its zip
+        for x in [x for x in dirs if x.lower() in names]:
+            dirs.remove(x)
+            if x.lower() not in found or depth < found[x.lower()][1]:
+                found[x.lower()] = (os.path.join(d, x), depth, None)
         for f in sorted(files):
             p = os.path.join(d, f)
             stem, ext = os.path.splitext(f)
@@ -1094,7 +1099,7 @@ def list_romsets(root, folder, regions):
         g.setname = setname
         if member:
             g.size, g.crc = member.file_size, '%08x' % member.CRC
-        else:
+        elif not os.path.isdir(path):  # a folder has no size to look the game up with
             g.size = os.path.getsize(path)
         g.ids = SYSTEMS.get(sysname)
         g.versions = [(os.path.splitext(os.path.basename(v[1]))[0], './' + os.path.basename(v[1])) for v in vers]
