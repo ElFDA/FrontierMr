@@ -4,6 +4,25 @@ All the releases of Frontier, newest first.
 Each release is on the [Releases page](https://github.com/ElFDA/FrontierMr/releases); the text of
 a release is its entry here.
 
+## v2026.12.04
+* **Based on the MiSTer release 20261203** (up from 20261010): Main_MiSTer `Release 20261203` (`5aed6c8`) and
+  Menu_MiSTer `Release 20261203` (`fa0127c`) for Frontier's `menu.rbf`. The firmware and the menu core go with the
+  cores of the same MiSTer release, so run update_all for the cores too.
+* **Amiga (Minimig)**: 68020, 68EC020, 68EC030 and 68030 CPU options (the saved `.cfg` keep their CPU), floppy drive
+  sounds, cartridge / HRTmon / Action Replay, CD32 and CDTV drives timed like the real ones, SNAC joystick. Use the
+  Minimig core of the same release.
+* **Atari ST**: STX, SCP and IPF floppy images, and Main now applies the MGL items (floppy, ACSI, cartridge, TOS). In
+  Frontier the Atari ST is still one entry that starts the core; its games list comes in a later release.
+* **MGL and MRA**: an MGL `option` sets an OSD option by name; MRA files can auto-mount image files and have a mount
+  root path and submenus. Frontier's own MGLs are unchanged.
+* **Controllers**: joymap v4 controller mapping, GameControllerDB right stick, force feedback. The L+R+Select+Start
+  combo of Coin-Op mode reads the same buttons.
+* **New `MiSTer.ini` options** from upstream: `remember_last_core`, `lookahead`, more than 4 ini files with an `INI`
+  folder, `screenshot_info`. Frontier is not affected.
+* **New cores supported by Main**: PC-FX, PCAT-286, HP 9000, IBM RS/6000, DEC AlphaStation, Bandai Pippin, Firebeat.
+  Sharp MZ (legacy) support removed upstream. HDR and VRR infoframe fixes.
+* **Menu core**: the video clock runs at 100 MHz so the OSD keeps its width (HDMI and CRT, also in dual mode).
+
 ## v2026.11.28b
 * **All the cores of the MiSTer distribution are systems**: 41 more (Atari ST, Acorn Archimedes, Sharp MZ, X1 and
   MZ-2500, NEC PC-6001 and PC-8001, Macintosh IIci, IIcx and SE/30, NeXT, Sun-2, Sun-3 and SPARCstation 20, AT&T 3B1,

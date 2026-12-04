@@ -429,6 +429,9 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	OsdDisable();
 	static char path[1024];
 	int ret = 0;
+	static const char *menu = "menu.rbf";
+
+	if (!name) name = menu;
 
 	if(cfg)
 	{
@@ -441,8 +444,8 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	printf("Loading RBF: %s\n", name);
 
 	if(name[0] == '/') strcpy(path, name);
-	else sprintf(path, "%s/%s", !strcasecmp(name, "menu.rbf") ? getStorageDir(0) : getRootDir(), name);
-	if (!strcasecmp(name, "menu.rbf") && fe_update_menu_rbf()) strcpy(path, fe_update_menu_rbf()); // FRONTIER
+	else sprintf(path, "%s/%s", !strcasecmp(name, menu) ? getStorageDir(0) : getRootDir(), name);
+	if (!strcasecmp(name, menu) && fe_update_menu_rbf()) strcpy(path, fe_update_menu_rbf()); // FRONTIER
 
 	int rbf = open(path, O_RDONLY);
 	if (rbf < 0)
@@ -505,7 +508,20 @@ int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 	}
 	close(rbf);
 
-	app_restart(!strcasecmp(name, "menu.rbf") ? "menu.rbf" : path, xml);
+	if (!strcasecmp(name, menu)) app_restart(menu);
+	else
+	{
+		char* buf = (char *)malloc(1024 * 3);
+		if (buf)
+		{
+			sprintf(buf, "%s\n%s\n", path, xml ? xml : "");
+			FileSaveConfig("core.txt", buf, strlen(buf));
+			free(buf);
+		}
+
+		app_restart(path, xml);
+	}
+
 	return ret;
 }
 

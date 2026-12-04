@@ -110,11 +110,13 @@ typedef struct {
 	char autofire_rates[3072];
 	uint8_t autofire_on_directions;
 	char screenshot_image_format[16];
+	uint8_t screenshot_info;
 	uint16_t xbe2_shift;
 	uint8_t spd_quirk;
 	uint16_t hdmi_off;
 	uint32_t keyboard_as_joystick[256];
 	uint8_t sanity_check;
+	uint8_t remember_last_core;
 } cfg_t;
 
 extern cfg_t cfg;
@@ -122,8 +124,12 @@ extern cfg_t cfg;
 //// functions ////
 void cfg_parse();
 void cfg_print();
+#define CFG_ALT_MAX 64
+#define CFG_INI_DIR "INI"
 const char* cfg_get_name(uint8_t alt);
+int cfg_get_count();
 const char* cfg_get_label(uint8_t alt);
+const char* cfg_get_short_name(uint8_t alt);
 bool cfg_has_video_sections();
 
 void cfg_error(const char *fmt, ...);
