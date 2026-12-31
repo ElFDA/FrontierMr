@@ -627,7 +627,7 @@ static void walk(const std::string &phys, const std::string &rel, int depth, con
 
 		if (type == DT_DIR)
 		{
-			if (excl.count(lower(name))) continue;
+			if (excl.count(lower(name)) || !strcasecmp(name.c_str(), "_Netplay")) continue; // _Netplay: the lobby's copies
 			// romsets (Neo Geo): a folder with the name of a set of romsets.xml, the files unzipped inside,
 			// is a game as the zip of the set (the core loads it from the folder), not a folder to go into
 			if (romsets && romsets->count(lower(name)))

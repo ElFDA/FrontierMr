@@ -9,6 +9,10 @@ licenses, see their folders).
 |---|---|---|
 | FreeType 2.13.3 (headers only, to draw the text of the themes; the library is the one of the MiSTer system, linked from `lib/imlib2`) | `lib/freetype2/` | FreeType License (`lib/freetype2/FTL.TXT`); the headers are also available under the GPLv2 |
 | FFmpeg 7.1.1, minimal build (h264, mpeg4, h263, mp3, aac decoders, mov demuxer; no `--enable-gpl`, no non-free parts), built by `tools/fe/fe_av/build.sh` into `lib/fe_av.so` and not part of the repository | `tools/fe/fe_av/`, `tools/fe/sd/frontier/lib/FFMPEG_LICENSE.txt` | LGPL 2.1 or later. `build.sh` downloads the official source and rebuilds the library, so it can be replaced with a modified one |
+| Netplay engine of [misternetplay](https://github.com/vivitheblackmage/misternetplay) by vivitheblackmage, v0.9 (its patches for Main_MiSTer, with small hooks marked `FRONTIER`); the GBA Wireless Adapter is ported from gpSP by David Guillen Fandos (GPL-2.0-or-later). The netplay cores and the server are not part of this repository | `support/netplay/`, `support/snes/bsx*` | GPLv3 |
+| BearSSL (TLS to the netplay server) | `lib/bearssl/` | MIT, see the folder |
+| Monocypher (keys of the netplay members) | `lib/monocypher/` | BSD-2-Clause or CC0, see the folder |
+| libxmp (music modules of the netplay server's radio) | `lib/libxmp/` | MIT, see the folder |
 | Bebas Neue | `tools/fe/sd/frontier/themes/simple/fonts/` | SIL Open Font License 1.1 (`LICENSE-BebasNeue.txt`) |
 | PT Sans Narrow | same | SIL Open Font License 1.1 (`LICENSE-PTSans.txt`) |
 | DejaVu Sans | same | Bitstream Vera / DejaVu license, free to use and redistribute (`LICENSE-DejaVu.txt`) |

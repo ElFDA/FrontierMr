@@ -25,6 +25,9 @@ MAIN SCREEN
   Computer, Console, Handheld, Other
               the systems with games in /media/fat/games (see below); a
               category is shown only if it has some
+  Online rooms
+              the open rooms of the netplay server (only with a server set and
+              the netplay cores installed; see ONLINE PLAY)
   MiSTer      the folders and cores of the original browser (Utility, Other...)
   Frontier Settings
               the settings of Frontier, last entry (see FRONTIER SETTINGS)
@@ -70,6 +73,8 @@ FRONTIER SETTINGS (last entry of the main screen)
                       position of the picture on the CRT: pixels to the right
                       and lines down (negative = left, up)
     Reset             A: back to 100%, 100%, +0, +0
+  Online play         folder: your name, the netplay server and its key, the
+                      input delay... (see ONLINE PLAY)
   Scraper             game data, pictures and videos from Frontier (see
                       SCRAPER FROM FRONTIER)
   Screensaver         folder with the screensaver settings (see SCREENSAVER):
@@ -137,6 +142,21 @@ RECENT
                                     is written)
   They are stored in /media/fat/frontier/recent.txt, one line per game, the
   last one first, as favorites.txt. Delete it to empty Recent (then F5).
+
+ONLINE PLAY
+  NES, SNES, Game Boy, GBA (Wireless Adapter) and Neo Geo games with another
+  MiSTer, with the netplay of misternetplay (vivitheblackmage). Full guide:
+  https://github.com/ElFDA/FrontierMr/blob/master/docs/ONLINE.md
+  Install: only the _Netplay folder of the misternetplay release, in the root
+  of the SD card. Do NOT run its netplay_on script and do not copy
+  MiSTer_online: they would replace Frontier.
+  Frontier Settings -> Online play: name, server and key (typed on a
+  keyboard; saved in /media/fat/netplay.ini). Without a server: the host
+  forwards UDP port 7845, the other player writes the host's address.
+  Host: X on a game -> "Play online..." -> "Host this game".
+  Join: "Online rooms" in the main screen, A on a room; or X on the same
+  game -> "Play online..." -> "Join a room with this game" (Neo Geo, GBA,
+  no server). Both players need the very same file, not inside a zip.
 
 MY LISTS
   Lists of games made by you, e.g. "Capcom arcade", "Shoot'em ups", "Party

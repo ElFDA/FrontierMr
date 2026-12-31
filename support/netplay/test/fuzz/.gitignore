@@ -1,0 +1,17 @@
+fuzz_proto
+fuzz_bsx
+fuzz_program
+fuzz_score
+fuzz_mp3
+fuzz_xmp
+corpus/
+art/
+bear/
+xmp/
+*.a
+*.o
+crash-*
+leak-*
+timeout-*
+oom-*
+fuzz-*.log

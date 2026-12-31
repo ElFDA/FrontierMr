@@ -32,4 +32,7 @@ void frontier_panic_poll();
 // of the theme on HDMI, the OSD bar only on the CRT (fe_loading); 1 = no OSD
 int frontier_progress(const char *title, const char *text, int current, int max);
 
+// a message of the netplay engine (support/netplay) while the menu runs
+void frontier_notice(const char *text);
+
 #endif

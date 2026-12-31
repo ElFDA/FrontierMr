@@ -19,6 +19,10 @@ themeable graphical front end drawn on the framebuffer. Everything else
   theme guide.
 * Screensaver with random games, loading screens drawn by the theme, Coin-Op
   mode (last game at power on, panic combo), CRT output next to HDMI.
+* **Online play** with another MiSTer, or with Mesen on a PC (NES, SNES): the
+  netplay of [misternetplay](https://github.com/vivitheblackmage/misternetplay),
+  started from the details of a game or from the list of the open rooms
+  ([guide](docs/ONLINE.md)).
 * Safe with `update_all`: updates never put the official firmware back over
   Frontier's, update_all also updates Frontier, and one script brings the
   official firmware back.
@@ -164,6 +168,8 @@ Settings -> CRT Geometry.
     pictures, space ([italiano](docs/SCRAPER_ita.md)).
   * [Favorites, Recent and My Lists](docs/LISTS.md): lists by hand and from a
     filter on the data of the games ([italiano](docs/LISTS_ita.md)).
+  * [Online play](docs/ONLINE.md): NES, SNES, Game Boy, GBA and Neo Geo with
+    another MiSTer, the netplay cores, the server ([italiano](docs/ONLINE_ita.md)).
   * [Games on more disks and network shares](docs/STORAGE.md): SD card, second
     USB disk, CIFS shares in one list ([italiano](docs/STORAGE_ita.md)).
   * [Which version of a game starts](docs/VERSIONS.md): the default region and
@@ -240,6 +246,12 @@ one. Every bug found there made Frontier better.
 
 To **Dedaloso**, for the City Pop theme and for the pictures of the categories and
 of the systems in the themes.
+
+To **[vivitheblackmage](https://github.com/vivitheblackmage)**, for
+[misternetplay](https://github.com/vivitheblackmage/misternetplay): the netplay
+engine inside Frontier, its cores, the server and
+[Mesen with the same netplay](https://github.com/vivitheblackmage/mistermesen)
+are that project's work. Frontier only adds the screens to start it.
 
 ## License
 

@@ -37,6 +37,7 @@
 #include "fe_lists.h"
 #include "fe_newest.h"
 #include "fe_loading.h"
+#include "fe_netplay.h"
 #include "fe_scrape.h"
 #include "fe_update.h"
 #include "file_io.h"
@@ -47,6 +48,7 @@
 #include "user_io.h"
 #include "fpga_io.h"
 #include "fe_dbg.h"
+#include "support/netplay/netplay.h"
 
 #define FE_DISABLE_FILE "frontier.off"
 #define FE_LAST_FILE    "config/frontier_last.txt"
@@ -88,6 +90,8 @@
 #define FE_SCR_REDO     "@scr_redo"
 #define FE_SCR_USER     "@scr_user"          // ScreenScraper account, typed on a keyboard
 #define FE_SCR_PASS     "@scr_pass"
+#define FE_SET_NET      FE_SETTINGS "/online"    // settings folder: online play (netplay.ini)
+#define FE_NET_SET      "@net_"              // its entries: + name, server, key, peer, delay, direct, notify
 #define FE_COINOP_LAST  "coinop_last.txt"    // in FE_DIR: path, label, file to wait for
 #define FE_COINOP_PEND  "coinop.pending"     // in FE_DIR: automatic start not confirmed yet
 #define FE_COINOP_OFF   "coinop.off"         // in FE_DIR: Coin-Op off whatever frontier.ini says
@@ -148,7 +152,11 @@ static std::string detail_path;            // its path, relative to the root
 static std::vector<fe_entry> versions;     // list of the detail view
 static std::vector<std::string> version_paths;
 static std::string detail_key;             // the game, for the favorites and frontier_last.txt
-static int picking = 0;                    // "Add to list...": the list of the detail view shows My Lists
+static int picking = 0;                    // the list of the detail view shows: 1 My Lists ("Add to list..."), 2 "Play online..."
+static std::vector<fe_entry> net_versions; // "Play online...": the versions which can be played, the chosen one
+static std::vector<std::string> net_paths;
+static int net_ver = 0;
+static int net_changed = 0;                // netplay.ini changed in the settings: the lobby starts again out of them
 static int vsel = 0, vtop = 0, crt_vtop = 0, versions_gen = 0;
 static int versions_pending = 0;           // the index of the alternatives is being built
 
@@ -194,6 +202,12 @@ static int versions_pending = 0;           // the index of the alternatives is b
 #define FE_SCR_GAME "@scrapegame" // entry of the detail view: the scraper for this game only
 #define FE_TYPED_LIST "@typedlist" // entry of "@lists/new": the name typed on a keyboard
 #define FE_MAKE_LIST "@makelist" // entry of the filter: a new list with its games
+#define FE_ONLINE "@online"     // the open rooms of the netplay server
+#define FE_ROOM   "@room/"      // + path of the file which joins a room
+#define FE_NET_PLAY "@playonline" // entry of the detail view: "Play online..."
+#define FE_NET_HOST "@nethost"  // entries of "Play online..."
+#define FE_NET_JOIN "@netjoin"
+#define FE_NET_VER  "@netver"   // the version of the game: A chooses the next one
 #define FE_CLEAR_FILTER "@clearfilter" // entry of the filter: nothing chosen
 #define FE_LISTS_GAMES FE_LISTS "/games" // the games of the filter
 #define FE_LISTS_ADD FE_LISTS "/add"     // the lists to add the games of the filter to
@@ -264,8 +278,9 @@ static const char *scr_media_names[][2] = {
 };
 static const char *scr_redo_names[] = { "skip", "texts again", "all again", "retry not found" };
 // typed on a keyboard: 1 ScreenScraper user, 2 its password, 3 a new name of a list,
-// 4 the name of a new list with the games of the filter
+// 4 the name of a new list with the games of the filter, 5-8 netplay.ini (net_edits)
 static int editing = 0;
+static const char *net_edits[] = { "name", "server", "key", "peer" };
 static std::string edit_buf;
 static std::string del_armed;    // "Delete this list" pressed once: the list, until del_ms
 static uint64_t del_ms = 0;
@@ -327,13 +342,13 @@ static int is_list_action(const std::string &name)
 	return name == FE_DEL_LIST || name == FE_REN_LIST || name == FE_MAKE_LIST || name == FE_TYPED_LIST ||
 		name == FE_CLEAR_FILTER ||
 		(starts_with(name, FE_LISTS "/v/") && name.find('/', strlen(FE_LISTS "/v/")) != std::string::npos) ||
-		starts_with(name, FE_LISTS_ADD "/");
+		starts_with(name, FE_LISTS_ADD "/") || starts_with(name, FE_ROOM);
 }
 
 // entries of the detail view that are not versions of the game
 static int is_detail_action(const std::string &name)
 {
-	return name == FE_ADD_LIST || name == FE_REM_LIST || name == FE_SCR_GAME;
+	return name == FE_ADD_LIST || name == FE_REM_LIST || name == FE_SCR_GAME || name == FE_NET_PLAY;
 }
 
 // lists whose entries are named by their key: the favorites, the recent games, My Lists,
@@ -441,7 +456,7 @@ static int is_dir(const std::string &path)
 static int is_setting(const std::string &name)
 {
 	return name == FE_COINOP || name == FE_CRT_OUT || name == FE_THEME || name == FE_TEXT_LAYOUT || name == FE_RECENT_MAX || starts_with(name, FE_SAVER) || starts_with(name, "@crt_") ||
-		starts_with(name, FE_HIDE) || starts_with(name, FE_VIEW) || starts_with(name, FE_SCR_SYS) || starts_with(name, FE_SCR_ALL) || starts_with(name, "@scr_");
+		starts_with(name, FE_HIDE) || starts_with(name, FE_VIEW) || starts_with(name, FE_SCR_SYS) || starts_with(name, FE_SCR_ALL) || starts_with(name, "@scr_") || starts_with(name, FE_NET_SET);
 }
 
 static int is_settings_dir(const std::string &dir)
@@ -570,6 +585,19 @@ static std::string saver_label(int s)
 	return std::to_string(s / 60) + " min";
 }
 
+// netplay.ini, with the values the engine gives to what is missing
+static int net_delay()
+{
+	int d = atoi(netplay_ini_get("delay").c_str());
+	return d ? std::max(2, std::min(15, d)) : 2;
+}
+
+static int net_on(const std::string &key)
+{
+	std::string v = netplay_ini_get(key);
+	return strcasecmp(v.c_str(), "no") && strcasecmp(v.c_str(), "off") && v != "0";
+}
+
 // values of the settings, on the right of their entries
 static void settings_tags()
 {
@@ -638,6 +666,26 @@ static void settings_tags()
 		else if (e.name == FE_SCR_TEXT) e.tag = scr_text ? "ON" : "OFF";
 		else if (starts_with(e.name, FE_SCR_MEDIA)) e.tag = in_list(scr_media, e.name.substr(strlen(FE_SCR_MEDIA))) ? "ON" : "OFF";
 		else if (e.name == FE_SCR_REDO) e.tag = scr_redo_names[scr_redo];
+		else if (e.name == FE_SET_NET)
+		{
+			std::string server = netplay_ini_get("server");
+			e.tag = !fe_net_cores() ? std::string("no cores") : server.empty() ? std::string("no server") : server;
+		}
+		else if (starts_with(e.name, FE_NET_SET))
+		{
+			std::string key = e.name.substr(strlen(FE_NET_SET)), v = netplay_ini_get(key);
+			int secret = key == "key";
+			if (key == "delay")
+			{
+				// a value out of 2-15 written by hand: the engine refuses the session, so it is shown
+				int d = atoi(netplay_ini_get("delay").c_str());
+				e.tag = std::to_string(net_delay());
+				if (d && d != net_delay()) e.tag = std::to_string(d) + " (must be 2-15)";
+			}
+			else if (key == "direct" || key == "notify") e.tag = net_on(key) ? "ON" : "OFF";
+			else if (editing >= 5 && key == net_edits[editing - 5]) e.tag = edit_buf + "_";
+			else e.tag = v.empty() ? std::string("none") : secret ? std::string("********") : v;
+		}
 		else if (e.name == FE_SCR_USER || e.name == FE_SCR_PASS)
 		{
 			int pass = e.name == FE_SCR_PASS;
@@ -697,6 +745,13 @@ static int load_dir(std::string dir, const char *select_name)
 				add_entry(std::string(FE_GAMES "/") + c[0], c[1], 1);
 				break;
 			}
+		}
+		fe_net_reset();
+		if (fe_net_cores() && fe_net_server())
+		{
+			add_entry(FE_ONLINE, "Online rooms", 1);
+			size_t rooms = fe_net_rooms().size();
+			if (rooms) entries.back().tag = std::to_string(rooms);
 		}
 		add_entry(FE_MISTER, "MiSTer", 1);
 		add_entry(FE_SETTINGS, "Frontier Settings", 1);
@@ -792,6 +847,16 @@ static int load_dir(std::string dir, const char *select_name)
 			entries.push_back(e);
 		}
 		if (entries.size() == 1) add_entry("", "Nothing played yet", 0);
+		in_mister = 0;
+	}
+	else if (dir == FE_ONLINE)
+	{
+		// the rooms waiting for a player on the netplay server (net_poll keeps them up to date)
+		if (!fe_net_cores() || !fe_net_server()) return 0;
+		entries.clear();
+		add_entry("..", "..", 1);
+		for (auto &r : fe_net_rooms()) add_entry(FE_ROOM + r.name, r.label, 0);
+		if (entries.size() == 1) add_entry("", "No open rooms: X on a game, then Play online", 0);
 		in_mister = 0;
 	}
 	else if (dir == FE_NEWEST)
@@ -926,6 +991,17 @@ static int load_dir(std::string dir, const char *select_name)
 			add_entry(FE_SCR_USER, "ScreenScraper user", 0);
 			add_entry(FE_SCR_PASS, "ScreenScraper password", 0);
 		}
+		else if (dir == FE_SET_NET)
+		{
+			if (!fe_net_cores()) add_entry("", "The netplay cores are not installed", 0);
+			add_entry(FE_NET_SET "name", "Your name", 0);
+			add_entry(FE_NET_SET "server", "Server", 0);
+			add_entry(FE_NET_SET "key", "Server key", 0);
+			add_entry(FE_NET_SET "peer", "Host address (no server)", 0);
+			add_entry(FE_NET_SET "delay", "Input delay (frames)", 0);
+			add_entry(FE_NET_SET "direct", "Direct connection", 0);
+			add_entry(FE_NET_SET "notify", "New room notices", 0);
+		}
 		else if (dir == FE_SET_THEMES)
 		{
 			add_entry(FE_THEME, "Theme", 0);
@@ -992,6 +1068,7 @@ static int load_dir(std::string dir, const char *select_name)
 		add_entry(FE_SET_VISIBLE, "Visible systems", 1);
 		add_entry(FE_SET_VIEW, "Systems view", 1);
 		add_entry(FE_SET_SCRAPER, "Scraper", 1);
+		add_entry(FE_SET_NET, "Online play", 1);
 		add_entry(FE_COINOP, "Coin-Op mode", 0);
 		add_entry(FE_SET_THEMES, "Themes", 1);
 		add_entry(FE_RECENT_MAX, "Recent games", 0);
@@ -1085,6 +1162,8 @@ static int load_dir(std::string dir, const char *select_name)
 			e.dir = (de->de.d_type == DT_DIR);
 			if (more && (e.name == ".." || seen.count(lower(e.name)))) continue;
 			if (hide_alt && e.dir && !strcasecmp(e.name.c_str(), "_alternatives")) continue;
+			// the rooms are in "Online rooms"
+			if (e.dir && !in_mister && !strcasecmp(e.name.c_str(), "_Netplay")) continue;
 			e.label = (e.dir && de->altname[0] == '_') ? de->altname + 1 : de->altname;
 			if (e.dir && !disc_exts.empty() && !(de->flags & DT_EXT_ZIP) && e.name != "..")
 			{
@@ -1201,7 +1280,7 @@ static int load_dir(std::string dir, const char *select_name)
 // "Folders" and the placeholder
 static char entry_letter(const fe_entry &e)
 {
-	if (e.name == ".." || e.name == FE_FOLDERS || e.name.empty() || e.label.empty()) return 0;
+	if (e.name == ".." || e.name == FE_FOLDERS || starts_with(e.name, FE_ROOM) || e.name.empty() || e.label.empty()) return 0;
 	if (e.dir && is_fav_path(cur_dir)) return 0; // the systems of the favorites: only the games
 	if (e.name == FE_LISTS_NEW || e.name == FE_MAKE_LIST || e.name == FE_DEL_LIST || e.name == FE_REN_LIST) return 0;
 	// the values of the filter: "[x] Capcom"
@@ -1269,7 +1348,7 @@ static void go_up()
 		return;
 	}
 
-	if (cur_dir == FE_MISTER || cur_dir == FE_RECENT || cur_dir == FE_MY || cur_dir == FE_SETTINGS || starts_with(cur_dir, FE_GAMES "/"))
+	if (cur_dir == FE_MISTER || cur_dir == FE_RECENT || cur_dir == FE_ONLINE || cur_dir == FE_MY || cur_dir == FE_SETTINGS || starts_with(cur_dir, FE_GAMES "/"))
 	{
 		load_dir("", cur_dir.c_str());
 		return;
@@ -1362,6 +1441,7 @@ static std::string breadcrumb()
 		if (starts_with(cur_dir, FE_SET_VIEW)) out += " / Systems view";
 		if (starts_with(cur_dir, FE_SET_SCRAPER)) out += " / Scraper";
 		if (cur_dir == FE_SET_THEMES) out += " / Themes";
+		if (cur_dir == FE_SET_NET) out += " / Online play";
 		if (cur_dir == FE_SET_SAVER) out += " / Screensaver";
 		if (cur_dir == FE_SET_CRT) out += " / CRT Geometry";
 		if (starts_with(cur_dir, FE_SET_SCR_SYS)) out += " / Systems";
@@ -1372,6 +1452,7 @@ static std::string breadcrumb()
 	}
 	if (cur_dir == FE_FAV) return "Favorites";
 	if (cur_dir == FE_RECENT) return "Recent";
+	if (cur_dir == FE_ONLINE) return "Online rooms";
 	if (cur_dir == FE_NEWEST) return "Arcade / #Newest";
 	if (cur_dir == FE_MY) return "My Lists";
 	if (is_my_list(cur_dir)) return "My Lists / " + cur_dir.substr(strlen(FE_MY "/"));
@@ -1559,6 +1640,7 @@ static void media_key(const fe_entry &e, std::string &sys, std::string &key)
 	sys.clear();
 	key.clear();
 	if (e.name == "..") return;
+	if (starts_with(e.name, FE_ROOM)) return;
 	if (starts_with(e.name, FE_MGL))
 	{
 		// a launcher of the system being shown: the data of the game of the same name
@@ -1706,6 +1788,11 @@ static std::string theme_image(const fe_entry &e)
 		if (e.name == FE_FAV) keys.push_back("favorites");
 		else if (e.name == FE_RECENT) keys.push_back("recent");
 		else if (e.name == FE_MY) keys.push_back("mylists");
+		else if (e.name == FE_ONLINE)
+		{
+			keys.push_back("online");
+			keys.push_back("recent");
+		}
 		else if (e.name == FE_ARCADE) keys.push_back("arcade");
 		else if (e.name == FE_MISTER) keys.push_back("mister");
 		else if (e.name == FE_SETTINGS)
@@ -1798,7 +1885,7 @@ static void fill_view(fe_view &v)
 		snprintf(str, sizeof(str), "%d", alts);
 		v.vars["alternatives"] = (alts > 0 && !picking) ? str : "";
 		v.vars["version"] = (vsel < vc) ? versions[vsel].label : "";
-		v.vars["versions.status"] = picking ? "A: add to or remove from the list, B: back" : versions_pending ? "searching for versions..." : "";
+		v.vars["versions.status"] = picking == 2 ? "Both players need the same game file. B: back" : picking ? "A: add to or remove from the list, B: back" : versions_pending ? "searching for versions..." : "";
 		set_game_vars(v, detail_entry);
 		return;
 	}
@@ -2868,6 +2955,12 @@ static void edit_end(int save)
 			return;
 		}
 	}
+	else if (save && mode >= 5)
+	{
+		std::string key = net_edits[mode - 5], value = trim(buf);
+		if (netplay_ini_set(key, value)) net_changed = 1;
+		else notice("netplay.ini can not be written (no ; or #)", 3000);
+	}
 	else if (save && mode == 4)
 	{
 		std::string name = trim(buf);
@@ -2996,6 +3089,19 @@ static int scrape_setting(const std::string &name, int step)
 		if (step) return 1;
 		scrape_start(1);
 	}
+	else if (starts_with(name, FE_NET_SET))
+	{
+		std::string key = name.substr(strlen(FE_NET_SET));
+		for (int i = 0; i < 4; i++)
+		{
+			if (key != net_edits[i]) continue;
+			if (!step) edit_start(5 + i, i == 2 ? std::string() : netplay_ini_get(key));
+			return 1;
+		}
+		std::string value = (key == "delay") ? std::to_string(2 + (net_delay() - 2 + (step < 0 ? 13 : 1)) % 14) : net_on(key) ? "no" : "yes";
+		if (netplay_ini_set(key, value)) net_changed = 1;
+		else notice("netplay.ini can not be written", 3000);
+	}
 	else if (name == FE_SCR_USER || name == FE_SCR_PASS)
 	{
 		if (step) return 1;
@@ -3068,8 +3174,10 @@ static void setting_change(const std::string &name, int step)
 
 // path relative to the root; remember = file whose folder is reopened next time;
 // title = name in "Recent" if not label (a version of the detail view)
-static fe_action launch(const std::string &path, const std::string &label, const std::string &remember, const std::string &title = "")
+// online: 1 a game with its netplay core (path is the MGL of fe_net_game), 2 a room
+static fe_action launch(const std::string &path, const std::string &label, const std::string &remember, const std::string &title = "", int online = 0)
 {
+	if (online != 1) fe_net_cancel();
 	launch_path = path;
 	launch_label = label;
 
@@ -3094,11 +3202,11 @@ static fe_action launch(const std::string &path, const std::string &label, const
 		fprintf(fp, "%s\n", remember.c_str());
 		fclose(fp);
 	}
-	coinop_save(path);
+	if (!online) coinop_save(path); // an online game can not start by itself
 	// "Recent": the key of the game, as for the favorites; only games, not the
 	// cores started from "MiSTer" (or from the favorites)
 	int core = len > 4 && !strcasecmp(path.c_str() + len - 4, ".rbf");
-	if (recent_max && !core) fe_recent_add(remember.substr(remember.find('\t') + 1), title.empty() ? label : title, recent_max);
+	if (recent_max && !core && online != 2) fe_recent_add(remember.substr(remember.find('\t') + 1), title.empty() ? label : title, recent_max);
 
 	// for the loading screen: the game shown (screensaver) or selected (its media
 	// are known by fe_media), its system
@@ -3113,6 +3221,7 @@ static fe_action launch(const std::string &path, const std::string &label, const
 		const fe_games_folder *f = fe_games_find(folder.substr(0, folder.find('/')));
 		if (f) vars["system.name"] = f->name;
 	}
+	else if (online) vars["system.name"] = "Online";
 	else if (len > 4 && !strcasecmp(path.c_str() + len - 4, ".mra")) vars["system.name"] = "Arcade";
 	fe_loading_save(vars);
 
@@ -3223,11 +3332,27 @@ static void load_versions()
 	if (detail_key.empty()) return;
 	int in_list = my_list_index(cur_dir) >= 0;
 	fe_entry e;
+	net_versions.clear();
+	net_paths.clear();
+	for (size_t i = 0; i < versions.size(); i++)
+	{
+		if (!fe_net_playable(version_paths[i])) continue;
+		net_versions.push_back(versions[i]);
+		net_paths.push_back(version_paths[i]);
+	}
+	if (!net_paths.empty())
+	{
+		e.name = FE_NET_PLAY;
+		e.label = "Play online...";
+		e.dir = 0;
+		versions.push_back(e);
+		version_paths.push_back(version_paths[0]); // the media of the game
+	}
 	e.name = in_list ? FE_REM_LIST : FE_ADD_LIST;
 	e.label = in_list ? "Remove from this list" : "Add to list...";
 	e.dir = 0;
 	versions.push_back(e);
-	version_paths.push_back(version_paths.empty() ? detail_path : version_paths[0]); // the media of the game
+	version_paths.push_back(version_paths.empty() ? detail_path : version_paths[0]);
 	std::vector<std::string> args;
 	if (scrape_target(detail_entry, args))
 	{
@@ -3266,6 +3391,64 @@ static void load_picker()
 	dirty = 1;
 }
 
+// "Play online...": host or join, and the version (both players need the same file)
+static void load_net_picker()
+{
+	if (net_ver >= (int)net_paths.size()) net_ver = 0;
+	versions.clear();
+	version_paths.clear();
+	static const char *names[][2] = { { FE_NET_HOST, "Host this game" }, { FE_NET_JOIN, "Join a room with this game" }, { FE_NET_VER, "Version: " } };
+	for (auto &n : names)
+	{
+		fe_entry e;
+		e.name = n[0];
+		e.label = n[1];
+		e.dir = 0;
+		if (e.name == FE_NET_VER)
+		{
+			if (net_paths.size() < 2) continue;
+			e.label += net_versions[net_ver].label;
+		}
+		versions.push_back(e);
+		version_paths.push_back(net_paths[net_ver]);
+	}
+	versions_gen++;
+	dirty = 1;
+}
+
+static void net_picker_open()
+{
+	picking = 2;
+	net_ver = 0;
+	vsel = vtop = crt_vtop = 0;
+	load_net_picker();
+}
+
+static fe_action net_picker_choose()
+{
+	if (vsel >= (int)versions.size()) return FE_NONE;
+	const std::string name = versions[vsel].name;
+	if (name == FE_NET_VER)
+	{
+		net_ver = (net_ver + 1) % net_paths.size();
+		load_net_picker();
+		return FE_NONE;
+	}
+	int join = name == FE_NET_JOIN;
+	if (join && !fe_net_server() && netplay_ini_get("peer").empty())
+	{
+		notice("To join: Frontier Settings, Online play, Server or Host address", 4000);
+		return FE_NONE;
+	}
+	std::string mgl = fe_net_game(net_paths[net_ver], net_versions[net_ver].label, join);
+	if (mgl.empty())
+	{
+		notice("The game can not be started online", 3000);
+		return FE_NONE;
+	}
+	return launch(mgl, net_versions[net_ver].label, remember_of(detail_key), detail_entry.label, 1);
+}
+
 static void picker_open()
 {
 	picking = 1;
@@ -3273,13 +3456,14 @@ static void picker_open()
 	load_picker();
 }
 
-// back to the versions, on "Add to list..."
+// back to the versions, on "Add to list..." or "Play online..."
 static void picker_close()
 {
+	const char *from = picking == 2 ? FE_NET_PLAY : FE_ADD_LIST;
 	picking = 0;
 	load_versions();
 	vsel = 0;
-	while (vsel < (int)versions.size() - 1 && versions[vsel].name != FE_ADD_LIST) vsel++;
+	while (vsel < (int)versions.size() - 1 && versions[vsel].name != from) vsel++;
 	dirty = 1;
 }
 
@@ -3849,6 +4033,65 @@ void frontier_start()
 	dirty = 1;
 }
 
+// once a second: the rooms of the server in the first screen and in "Online rooms", the
+// notice of a new one; the lobby again when its settings changed
+static void net_poll()
+{
+	static uint64_t last = 0;
+	if (net_changed && cur_dir != FE_SET_NET && !editing)
+	{
+		net_changed = 0;
+		netplay_menu_restart();
+	}
+	if (now_ms() - last < 1000) return;
+	last = now_ms();
+
+	char text[160];
+	if (!editing && netplay_menu_notice(text, sizeof(text)))
+	{
+		// "Alex hosts Contra (NES)", then where it is in the engine's own menu
+		text[strcspn(text, "\n")] = 0;
+		notice(text, 5000);
+	}
+
+	if (detail || editing || (!cur_dir.empty() && cur_dir != FE_ONLINE)) return;
+	std::vector<fe_entry> rooms = fe_net_rooms();
+	if (cur_dir.empty())
+	{
+		for (auto &e : entries)
+		{
+			std::string tag = rooms.empty() ? std::string() : std::to_string(rooms.size());
+			if (e.name != FE_ONLINE || e.tag == tag) continue;
+			e.tag = tag;
+			list_gen++;
+			dirty = 1;
+		}
+		return;
+	}
+	size_t n = 0;
+	int same = 1;
+	for (auto &e : entries)
+	{
+		if (!starts_with(e.name, FE_ROOM)) continue;
+		if (n >= rooms.size() || e.name != FE_ROOM + rooms[n].name) same = 0;
+		n++;
+	}
+	if (same && n == rooms.size()) return;
+	std::string want = sel < (int)entries.size() ? entries[sel].name : std::string();
+	int keep_top = top;
+	if (!load_dir(cur_dir, want.empty() ? 0 : want.c_str())) load_dir("", 0);
+	else top = keep_top;
+	info_sel = -1;
+}
+
+// a message of the netplay engine while Frontier is shown (not in the box of the OSD)
+void frontier_notice(const char *text)
+{
+	std::string s = text;
+	std::replace(s.begin(), s.end(), '\n', ' ');
+	notice(s, 4000);
+}
+
 static fe_action poll(uint32_t key, int menu);
 
 fe_action frontier_poll(uint32_t key, int menu)
@@ -3981,7 +4224,13 @@ static fe_action poll(uint32_t key, int menu)
 		case KEY_ENTER:
 		case KEY_KPENTER:
 		case KEY_SPACE:
-			if (picking) picker_choose();
+			if (picking == 2)
+			{
+				fe_action a = net_picker_choose();
+				if (a != FE_NONE) return a;
+			}
+			else if (picking) picker_choose();
+			else if (vsel < vc && versions[vsel].name == FE_NET_PLAY) net_picker_open();
 			else if (vsel < vc && versions[vsel].name == FE_ADD_LIST) picker_open();
 			else if (vsel < vc && versions[vsel].name == FE_REM_LIST)
 			{
@@ -4165,6 +4414,11 @@ static fe_action poll(uint32_t key, int menu)
 						load_dir(FE_MY, 0);
 					}
 				}
+				else if (starts_with(e.name, FE_ROOM))
+				{
+					fe_action a = launch(e.name.substr(strlen(FE_ROOM)), e.label, cur_dir + "\t" + e.name, "", 2);
+					if (a != FE_NONE) return a;
+				}
 				else if (is_setting(e.name))
 				{
 					setting_change(e.name, 0);
@@ -4260,6 +4514,7 @@ static fe_action poll(uint32_t key, int menu)
 		info_sel = -1;
 	}
 
+	net_poll();
 	if (notice_until > now_ms()) message_ms = now_ms(); // Coin-Op notices: longer
 	if (!message.empty() && now_ms() - message_ms >= FE_MSG_MS)
 	{

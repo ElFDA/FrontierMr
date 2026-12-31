@@ -47,6 +47,11 @@ SE L'INSTALLAZIONE SI FERMA
   sostituire il binario MiSTer. Invia il messaggio di errore a chi ti ha dato
   il pacchetto; il dettaglio e' in frontier/update_protection.log.
 
+GIOCO ONLINE (FACOLTATIVO)
+  Copia solo la cartella _Netplay della release di misternetplay nella
+  radice della SD. Non lanciare il suo script netplay_on: prenderebbe il
+  posto di Frontier. Vedi GIOCO ONLINE in frontier/LEGGIMI_ita.txt.
+
 GUIDA COMPLETA
   Dopo l'installazione trovi frontier/LEGGIMI_ita.txt sulla SD (sezione
   AGGIORNAMENTI). Include impostazioni video, temi, giochi, scraper,

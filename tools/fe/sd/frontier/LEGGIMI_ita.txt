@@ -30,6 +30,9 @@ PRIMA SCHERMATA
   Computer, Console, Handheld (portatili), Other (altro)
               i sistemi con giochi in /media/fat/games (vedi sotto); compare
               solo la categoria che ne ha
+  Online rooms
+              le stanze aperte del server di netplay (solo con un server
+              impostato e i core netplay installati; vedi GIOCO ONLINE)
   MiSTer      le cartelle e i core del browser originale (Utility, Other...)
   Frontier Settings
               le impostazioni di Frontier, ultima voce (vedi IMPOSTAZIONI
@@ -78,6 +81,8 @@ IMPOSTAZIONI DI FRONTIER (ultima voce della prima schermata)
                       posizione dell'immagine sul CRT: pixel a destra e righe
                       in basso (negativi = a sinistra, in alto)
     Reset             A: torna a 100%, 100%, +0, +0
+  Online play         cartella: il tuo nome, il server di netplay e la sua
+                      chiave, il ritardo dei comandi... (vedi GIOCO ONLINE)
   Scraper             dati, immagini e video dei giochi da Frontier (vedi
                       SCRAPER DA FRONTIER)
   Screensaver         cartella con le impostazioni dello screensaver (vedi
@@ -152,6 +157,22 @@ RECENTI (Recent)
                                     si scrive nulla)
   Sono in /media/fat/frontier/recent.txt, una riga per gioco, dal piu'
   recente, come favorites.txt. Cancellarlo svuota Recent (poi F5).
+
+GIOCO ONLINE (Online play)
+  Giochi NES, SNES, Game Boy, GBA (Wireless Adapter) e Neo Geo con un altro
+  MiSTer, col netplay di misternetplay (vivitheblackmage). Guida completa:
+  https://github.com/ElFDA/FrontierMr/blob/master/docs/ONLINE_ita.md
+  Installazione: solo la cartella _Netplay della release di misternetplay,
+  nella radice della SD. NON lanciare il suo script netplay_on e non copiare
+  MiSTer_online: prenderebbero il posto di Frontier.
+  Frontier Settings -> Online play: nome, server e chiave (scritti con la
+  tastiera; salvati in /media/fat/netplay.ini). Senza server: chi ospita gira
+  la porta UDP 7845, l'altro giocatore scrive l'indirizzo di chi ospita.
+  Ospitare: X su un gioco -> "Play online..." -> "Host this game".
+  Entrare: "Online rooms" nella prima schermata, A su una stanza; oppure X
+  sullo stesso gioco -> "Play online..." -> "Join a room with this game"
+  (Neo Geo, GBA, senza server). I due giocatori devono avere proprio lo
+  stesso file, non dentro uno zip.
 
 LE MIE LISTE (My Lists)
   Liste di giochi fatte da te, es. "Capcom arcade", "Sparatutto", "Giochi

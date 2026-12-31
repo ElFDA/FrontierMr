@@ -45,6 +45,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <bluetooth.h>
 #include <hci.h>
 #include <hci_lib.h>
+#include <string>
+#include <vector>
 
 #include "file_io.h"
 #include "osd.h"
@@ -492,6 +494,7 @@ static int changeDir(char *dir)
 }
 
 static const char *home_dir = NULL;
+static const char *np_home = NULL;   // netplay: SelectFile's home is the arcade room folder
 static char filter[256] = {};
 static unsigned long filter_typing_timer = 0;
 
@@ -538,6 +541,7 @@ void SelectFile(const char* path, const char* pFileExt, int Options, unsigned ch
 			(is_pce() && !strncasecmp(pFileExt, "CUE", 3)) ? PCECD_DIR :
 			(is_neogeo() && !strncasecmp(pFileExt, "CUE", 3)) ? NEOCD_DIR :
 			NULL, 1);
+		if (np_home) home = np_home;
 		home_dir = strrchr(home, '/');
 		if (home_dir) home_dir++;
 		else home_dir = home;
@@ -1295,6 +1299,77 @@ static void joymap_system_return(int system_sub, int core_sub)
 	menusub = is_menu() ? system_sub : core_sub;
 }
 
+// netplay: a room that opened shows in the main menu for
+// 5 s when the menu rests (no key for 3 s in its core list): while the menu
+// shows, on its last lines, inverted, so the menu stays where it is and keeps
+// the controller; while it is hidden after osd_timeout, in the box Info()
+// draws (top left), and after it the OSD's key routing as it was (InfoEnable
+// gives the keys to the core: the menu would no longer hear the controller).
+// A key, or the time, ends it and the list is drawn again. The rooms and the
+// notify= switch are support/netplay's (netplay_menu_notice).
+static bool menu_osd_shown = true;   // the main menu shows (not hidden after osd_timeout)
+
+static void netplay_notice_ui(uint32_t key)
+{
+	static unsigned long last_key = 0, until = 0;
+	static int showing = 0;              // 1 on the menu's lines, 2 in the box
+	static char keys_to_osd = 0;         // the OSD's key routing before the box
+	if (key) last_key = GetTimer(0);
+	if (showing && (key || CheckTimer(until)))
+	{
+		if (showing == 2)
+		{
+			OsdMenuCtl(menu_osd_shown ? 1 : 0);   // the menu as it was (a key has woken a hidden one)
+			user_io_osd_key_enable(keys_to_osd);  // and the controller to it again
+		}
+		showing = 0;
+		if (menustate == MENU_FILE_SELECT2) menustate = MENU_FILE_SELECT1;   // its title and list again
+		return;
+	}
+	if (showing || menustate != MENU_FILE_SELECT2 || !CheckTimer(last_key + 3000)) return;
+	char text[160];
+	if (!netplay_menu_notice(text, sizeof(text))) return;
+	if (menu_osd_shown)
+	{
+		// its lines, each wrapped at a word to the list's width, at the bottom
+		const int width = 28;
+		std::vector<std::string> lines;
+		for (char *line = strtok(text, "\n"); line; line = strtok(nullptr, "\n"))
+		{
+			std::string l = line;
+			while ((int)l.size() > width)
+			{
+				size_t cut = l.rfind(' ', width);
+				if (cut == std::string::npos || cut == 0) cut = width;
+				lines.push_back(l.substr(0, cut));
+				l = l.substr(cut + (l[cut] == ' ' ? 1 : 0));
+			}
+			lines.push_back(l);
+		}
+		int size = OsdGetSize(), n = (int)lines.size();
+		if (n > 4) n = 4;
+		OsdWrite(size - n - 1, "", 0, 0);
+		for (int k = 0; k < n; k++)
+		{
+			char out[40];
+			snprintf(out, sizeof(out), " %s", lines[k].c_str());
+			OsdWrite(size - n + k, out, 1, 0);
+		}
+		OsdUpdate();
+		showing = 1;
+	}
+	else
+	{
+		int w = 0, h = 0;
+		keys_to_osd = user_io_osd_is_visible();
+		OSD_PrintInfo(text, &w, &h, 1);
+		InfoEnable(20, (cfg.direct_video && get_vga_fb()) ? 30 : 10, w, h);   // where Info() puts it
+		OsdUpdate();
+		showing = 2;
+	}
+	until = GetTimer(5000);
+}
+
 void HandleUI(void)
 {
 	PROFILE_FUNCTION();
@@ -1512,6 +1587,7 @@ void HandleUI(void)
 	}
 
 	if (c && cfg.bootcore[0] != '\0') cfg.bootcore[0] = '\0';
+	uint32_t np_key = c;   // (netplay's notices see the key before the wake below takes it)
 
 	if (!select_ini && is_menu() && cfg.osd_timeout >= 5)
 	{
@@ -1575,7 +1651,9 @@ void HandleUI(void)
 			timeout = 0;
 			menu_visible = 1;
 		}
+		menu_osd_shown = menu_visible > 0;
 	}
+	if (is_menu() && !select_ini) netplay_notice_ui(np_key);
 
 	//prevent OSD control while script is executing on framebuffer
 	if ((!video_fb_state() || video_chvt(0) != 2) && !select_ini)
@@ -2756,7 +2834,19 @@ void HandleUI(void)
 						}
 
 						if (!mgl->done) menustate = MENU_GENERIC_FILE_SELECTED;
-						else if (select) SelectFile(Selected_F[ioctl_index & 15], ext, fs_Options, fs_MenuSelect, fs_MenuCancel);
+						else if (select)
+						{
+							// netplay: an arcade core's "Join room" lists the room folder (SPEC.md 12.5)
+							const char *np = netplay_rooms_dir(ioctl_index);
+							if (!np) SelectFile(Selected_F[ioctl_index & 15], ext, fs_Options, fs_MenuSelect, fs_MenuCancel);
+							else if (!*np) MenuHide();     // no server: the message shows
+							else
+							{
+								np_home = np;
+								SelectFile(np, ext, fs_Options, fs_MenuSelect, fs_MenuCancel);
+								np_home = NULL;
+							}
+						}
 						else if (recent_init(ioctl_index)) menustate = MENU_RECENT1;
 					}
 					else if (p[0] == 'S' && (select || recent))
@@ -8782,6 +8872,14 @@ void HandleUI(void)
 		break;
 
 	case MENU_CORE_FILE_SELECTED1:
+		// netplay: Netplay > Join's notices switch is no core to load
+		if (netplay_menu_pick(selPath))
+		{
+			strcpy(selPath, SelectedDir);
+			ScanDirectory(selPath, SCANF_INIT, fs_pFileExt, fs_Options);
+			menustate = MENU_FILE_SELECT1;
+			break;
+		}
 		recent_update(SelectedDir, selPath, SelectedLabel, -1);
 		menustate = MENU_NONE1;
 		memcpy(Selected_tmp, selPath, sizeof(Selected_tmp));

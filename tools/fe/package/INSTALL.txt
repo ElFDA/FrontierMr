@@ -45,6 +45,11 @@ IF INSTALLATION STOPS
   Send the error to the package maintainer; details are recorded in
   frontier/update_protection.log.
 
+ONLINE PLAY (OPTIONAL)
+  Copy only the _Netplay folder of the misternetplay release to the root of
+  the SD. Do not run its netplay_on script: it would replace Frontier.
+  See ONLINE PLAY in frontier/README.txt.
+
 FULL GUIDE
   See frontier/README.txt on the SD after installation (UPDATES section).
 

@@ -872,7 +872,8 @@ void user_io_send_rtc(int type)
 
 	if (type & 1)
 	{
-		struct tm tm = *localtime(&t);
+		struct tm tm;
+		if (!(is_snes() && snes_bsx_rtc(t, &tm))) tm = *localtime(&t);
 
 		uint8_t rtc[8];
 		rtc[0] = (tm.tm_sec % 10) | ((tm.tm_sec / 10) << 4);
@@ -1309,6 +1310,7 @@ void user_io_init(const char *path, const char *xml)
 	sun_enet_stop();
 	b3_eth_stop();
 	hp9k_enet_stop();
+	netplay_stop();
 	ibmrs6k_enet_stop();
 	sgi_enet_stop();
 	decalpha_enet_stop();
@@ -1513,6 +1515,7 @@ void user_io_init(const char *path, const char *xml)
 				if (is_next()) next_enet_start();
 				// before the boot ROMs: the Sun-2's ID PROM goes in while it is held in reset
 				if (is_sun_family()) sun_enet_start();
+				netplay_start();
 				if (is_hp9k_family()) hp9k_enet_start();
 				if (is_3b1()) b3_eth_start();
 				if (is_ibmrs6k()) ibmrs6k_enet_start();
@@ -2699,6 +2702,7 @@ int user_io_file_tx(const char* name, unsigned char index, char opensave, char m
 	fileTYPE f = {};
 	static uint8_t buf[4096];
 
+	if (netplay_take_file(name, index)) return 1;
 	if (!FileOpen(&f, name, mute)) return 0;
 
 	uint32_t bytes2send = f.size;
@@ -2716,6 +2720,7 @@ int user_io_file_tx(const char* name, unsigned char index, char opensave, char m
 
 	/* transmit the entire file using one transfer */
 	printf("Selected file %s with %u bytes to send for index %d.%d\n", name, bytes2send, index & 0x3F, index >> 6);
+	netplay_note_file(name, index, opensave);
 	if(load_addr) printf("Load to address 0x%X\n", load_addr);
 
 	// set index byte (0=bios rom, 1-n=OSD entry index)
@@ -3193,6 +3198,7 @@ void user_io_poll()
 
 	user_io_send_buttons(0);
 	if (core_poll) core_poll();
+	netplay_poll();
 
 	if (core_type == CORE_TYPE_8BIT && !is_menu())
 	{

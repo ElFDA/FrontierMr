@@ -109,3 +109,5 @@
 
 // cores without consolidated support code
 #include "support/core/core_ids.h"
+// NES lockstep netplay
+#include "support/netplay/netplay.h"

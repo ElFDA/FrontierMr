@@ -18,6 +18,7 @@
 
 #include "buffer.h"
 #include "mra_loader.h"
+#include "../netplay/netplay.h"
 
 #define kBigTextSize 1024
 struct arc_struct {
@@ -126,6 +127,7 @@ void arcade_sw_send()
 		user_io_set_download(1);
 		user_io_file_tx_data((uint8_t*)&sw->dip_cur, sizeof(sw->dip_cur));
 		user_io_set_download(0);
+		netplay_note_dip();
 	}
 }
 
@@ -803,6 +805,8 @@ static int xml_send_rom(XMLEvent evt, const XMLNode* node, SXML_CHAR* text, cons
 
 			if (arc_info->insiderom)
 			{
+				// a later index 0 node after a valid one sent nothing (merged sets, below)
+				int sent_nothing = arc_info->romindex == 0 && arc_info->validrom0;
 				unsigned char checksum[16];
 				MD5Final(checksum, &arc_info->context);
 
@@ -842,6 +846,7 @@ static int xml_send_rom(XMLEvent evt, const XMLNode* node, SXML_CHAR* text, cons
 				}
 
 				checksumsame |= no_checksum;
+				if (!sent_nothing) netplay_note_arcade_rom(arc_info->romindex, checksum);
 
 				rom_finish(checksumsame, arc_info->address, arc_info->romindex);
 			}
@@ -1179,6 +1184,7 @@ int arcade_send_rom(const char *xml)
 	arcade_sw_load();
 	switches.dip_saved = switches.dip_cur;
 	arcade_sw_send();
+	netplay_note_arcade(xml, nvram_idx && nvram_size);
 	ProgressMessage(0, 0, 0, 0);
 	return 0;
 }

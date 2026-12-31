@@ -4,6 +4,23 @@ All the releases of Frontier, newest first.
 Each release is on the [Releases page](https://github.com/ElFDA/FrontierMr/releases); the text of
 a release is its entry here.
 
+## v2026.12.31
+* **Online play**: play with another MiSTer over the internet or at home, or with a PC running Mesen (NES, SNES).
+  The netplay is [misternetplay](https://github.com/vivitheblackmage/misternetplay) v0.9 by **vivitheblackmage**, whom
+  we thank: its engine is now inside Frontier's `MiSTer`. For NES, SNES, Game Boy (link cable), GBA (Wireless Adapter)
+  and Neo Geo; Bubble Bobble and ao486 from the OSD of their cores.
+* **In Frontier**: "Play online..." in the details of a game hosts it or joins a room with it; "Online rooms" in the main
+  screen lists the open rooms of your server, A joins; Frontier Settings -> Online play has your name, the server and its
+  key, the input delay.
+* **To use it**: copy the `_Netplay` folder of the
+  [misternetplay release](https://github.com/vivitheblackmage/misternetplay/releases) to the SD card. **Do not run its
+  `netplay_on` script**: it would replace Frontier. Step by step: [docs/ONLINE.md](docs/ONLINE.md).
+* **Joining a room with a big collection**: the game of the room is found and loaded by itself also with thousands of
+  ROMs.
+* **Tried so far**: SNES, a MiSTer with Mesen on a PC, hosting and joining. The other systems have not been tried with
+  Frontier yet: reports are welcome.
+* Without the netplay cores nothing changes: the entries are not shown and the normal cores work as before.
+
 ## v2026.12.04
 * **Based on the MiSTer release 20261203** (up from 20261010): Main_MiSTer `Release 20261203` (`5aed6c8`) and
   Menu_MiSTer `Release 20261203` (`fa0127c`) for Frontier's `menu.rbf`. The firmware and the menu core go with the

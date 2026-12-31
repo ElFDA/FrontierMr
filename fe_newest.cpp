@@ -49,7 +49,7 @@ static void walk(const std::string &root, const std::string &rel, int depth)
 		if (stat((root + "/" + sub).c_str(), &st)) continue;
 		if (S_ISDIR(st.st_mode))
 		{
-			if (depth < FE_NEW_DEPTH && strcasecmp(n, "_alternatives")) walk(root, sub, depth + 1);
+			if (depth < FE_NEW_DEPTH && strcasecmp(n, "_alternatives") && strcasecmp(n, "_Netplay")) walk(root, sub, depth + 1);
 			continue;
 		}
 		size_t len = strlen(n);

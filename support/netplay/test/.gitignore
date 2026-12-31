@@ -1,0 +1,14 @@
+test_netplay
+udp_harness
+md5.o
+bearssl-obj/
+libbearssl.a
+test_tls
+test_menu_mgl
+xmp-obj/
+libxmp.a
+test_version_note
+test_bsx_rt
+test_core_restart
+fpga_io_x86.cpp
+fpga_io_x86.o

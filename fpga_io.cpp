@@ -17,6 +17,7 @@
 #include "shmem.h"
 #include "offload.h"
 #include "fe_update.h" // FRONTIER
+#include "support/netplay/netplay.h"
 
 #include "fpga_base_addr_ac5.h"
 #include "fpga_manager.h"
@@ -426,6 +427,9 @@ static int make_env(const char *name, const char *cfg)
 
 int fpga_load_rbf(const char *name, const char *cfg, const char *xml)
 {
+	// Before the FPGA is reprogrammed: the netplay thread writes the DDR3
+	// mailbox, which the next core may use for its own data.
+	netplay_stop();
 	OsdDisable();
 	static char path[1024];
 	int ret = 0;
@@ -638,8 +642,21 @@ char *getappname()
 
 void app_restart(const char *path, const char *xml, const char *exe)
 {
+	// Before this process exits: stopping the netplay thread is what saves a
+	// recording (mode=record), so leaving the core by loading another one keeps it.
+	netplay_stop();
 	sync();
-	fpga_core_reset(1);
+	// exe: the Main that MiSTer.ini's main= names for the core this Main has
+	// just started (user_io_init). The core stays as it is: this Main's first
+	// SPI write released its reset, and raising it again now puts sys's
+	// f2sdram_safe_terminator in its terminating mode, which passes no DDR3
+	// request of the core on while the reset is held. A read lost that way
+	// never completes, and ddram.sv (no reset) waits for it until the FPGA is
+	// loaded again: the netplay mailbox, which netplay.sv reads all the time
+	// whatever the core reset, is then dead ("core did not respond"), and so
+	// are MSU-1 and save states (test_core_restart). The core is held by its
+	// own reset meanwhile: user_io_init has set status [0].
+	if (!exe) fpga_core_reset(1);
 
 	input_switch(0);
 	input_uinp_destroy();

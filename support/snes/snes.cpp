@@ -5,11 +5,15 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <glob.h>
+#include <algorithm>
 
 #include "../../file_io.h"
 #include "../../user_io.h"
 #include "../../spi.h"
+#include "../../shmem.h"
 #include "snes.h"
+#include "bsx_radio.h"
+#include "bsx_program.h"
 
 static uint8_t hdr[512];
 
@@ -478,6 +482,20 @@ static char SelectedPath[1024] = {};
 static uint8_t buf[1024];
 static char has_cd = 0;
 static fileTYPE f_audio = {};
+static bool radio_track;        // the track playing is the server's radio (bsx_radio.cpp)
+
+// A program of the broadcast list (bsx_program.cpp, SPEC 16.8): its .msu and
+// tracks come while its game plays. The .msu goes into DDR3 as it arrives
+// (what is not there yet reads as zeros), a track is mounted once its start
+// is there, and a sector not there yet is asked for again at the next poll
+// (the core waits for it).
+#define MSU_DDR 0x20600000u
+static BsxProgramGet *prog;
+static uint8_t *prog_map;       // the .msu's place in DDR3, mapped for the program
+static uint32_t prog_map_size;
+static int prog_track = -1;     // the track mounted from it
+static int prog_mount = -1;     // a track asked for, mounted when its start is there
+static uint64_t prog_pos;       // where it plays (bytes)
 
 static void msu_send_command(uint64_t cmd)
 {
@@ -513,32 +531,87 @@ void snes_msu_init(const char* name)
 	strncpy(snes_romFileName, name, strlen(name) - extSize);
 	printf("MSU: Rom named '%s' initialised\n", name);
 
-	snprintf(SelectedPath, sizeof(SelectedPath), "%s.msu", snes_romFileName);
-	has_cd = FileOpen(&f, SelectedPath) ? 1 : 0;
-	uint32_t size = f.size;
-	FileClose(&f);
+	// a program of the broadcast list's game: its MSU-1 from the program (a
+	// program of another game is stopped, and its place unmapped after it)
+	prog = bsx_program_playing(name);
+	prog_track = prog_mount = -1;
+	uint8_t *old_map = prog_map;
+	uint32_t old_size = prog_map_size;
+	prog_map = nullptr;
+	prog_map_size = 0;
 
-	printf("MSU: enable cd: %d\n", has_cd);
+	snprintf(SelectedPath, sizeof(SelectedPath), "%s.msu", snes_romFileName);
+	uint32_t size;
+	if (prog)
+	{
+		has_cd = prog->has_msu() ? 1 : 0;
+		size = (uint32_t)std::min<uint64_t>(prog->msu_size(), 0xFFFFFFFFu);
+	}
+	else
+	{
+		has_cd = FileOpen(&f, SelectedPath) ? 1 : 0;
+		size = f.size;
+		FileClose(&f);
+	}
+
+	printf("MSU: enable cd: %d%s\n", has_cd, prog ? " (a program: its files come while it plays)" : "");
 
 	if (size && size < 0x1F200000)
 	{
-		msu_send_command((0x20600000ULL << 16) | MSU_DATA_BASE);
-		user_io_file_tx(SelectedPath, 3, 0, 0, 0, 0x20600000);
+		msu_send_command(((uint64_t)MSU_DDR << 16) | MSU_DATA_BASE);
+		if (prog)
+		{
+			// (the core's 8 MB gap at 0x22000000, as user_io_file_tx maps it)
+			prog_map_size = size + 0x800000;
+			prog_map = (uint8_t *)shmem_map(fpga_mem(MSU_DDR), prog_map_size);
+			if (prog_map) prog->attach_ddr(prog_map, MSU_DDR);
+			else prog_map_size = 0;
+		}
+		else user_io_file_tx(SelectedPath, 3, 0, 0, 0, MSU_DDR);
 	}
+	if (old_map) shmem_unmap(old_map, old_size);   // (its program is stopped or has the new place)
 
-	msu_send_command((has_cd << 15) | MSU_CD_SET);
+	// Satellaview broadcast (bsx.cpp): on for BS-X games with SatData, off for everything else
+	snes_bsx_init(name);
+	// the server's radio plays through the MSU-1 (the BS-X viewer asks for it)
+	if (snes_bsx_radio_on() && !has_cd) has_cd = 2;
+	radio_track = false;
+
+	msu_send_command(((has_cd ? 1ULL : 0ULL) << 15) | MSU_CD_SET);
+}
+
+// send buf as the next audio sector
+static void msu_send_buf()
+{
+	user_io_set_index(2);
+	user_io_set_download(1);
+	user_io_file_tx_data(buf, sizeof(buf));
+	user_io_set_download(0);
 }
 
 void snes_poll(void)
 {
 	static uint8_t last_req = 255;
+	snes_bsx_poll();
 	if (!has_cd) return;
+
+	// a program's track asked for: mounted once its start is there
+	if (prog && prog_mount >= 0 && prog->track_ready(prog_mount))
+	{
+		uint64_t size = 0;
+		prog->track(prog_mount, &size);
+		printf("MSU: track %d mounted from the program (%llu bytes)\n", prog_mount, (unsigned long long)size);
+		prog_track = prog_mount;
+		prog_mount = -1;
+		prog_pos = 0;
+		msu_send_command(((uint64_t)(uint32_t)size << 16) | MSU_AUDIO_TRACK_MOUNTED);
+	}
 
 	// Detect incoming command via CD_GET (which we are repurposing for MSU1)
 	uint8_t req = spi_uio_cmd_cont(UIO_CD_GET);
 	if (req != last_req)
 	{
-		last_req = req;
+		bool handled = true;            // (false: asked again at the next poll)
 
 		uint16_t command = spi_w(0);
 		uint32_t data = spi_w(0);
@@ -552,6 +625,32 @@ void snes_poll(void)
 			break;
 
 		case 0x35:
+			radio_track = snes_bsx_radio_tune(data);
+			if (radio_track)
+			{
+				FileClose(&f_audio);
+				msu_send_command(((uint64_t)BsxRadio::TRACK_SIZE << 16) | MSU_AUDIO_TRACK_MOUNTED);
+				break;
+			}
+			if (has_cd == 2)
+			{
+				msu_send_command(MSU_AUDIO_TRACK_MOUNTED);   // only the radio here: missing
+				break;
+			}
+			if (prog)
+			{
+				prog_track = -1;
+				prog_mount = -1;
+				if (!prog->track((int)data, nullptr))
+				{
+					printf("MSU: the program has no track %u\n", data);
+					msu_send_command(MSU_AUDIO_TRACK_MOUNTED);   // missing
+					break;
+				}
+				prog->track_want((int)data);
+				prog_mount = (int)data;   // (mounted above once its start is there)
+				break;
+			}
 			snprintf(SelectedPath, sizeof(SelectedPath), "%s-%d.pcm", snes_romFileName, data);
 			printf("MSU: New track selected: %s\n", SelectedPath);
 			FileOpen(&f_audio, SelectedPath);
@@ -560,15 +659,32 @@ void snes_poll(void)
 			break;
 
 		case 0x36:
+			if (radio_track) goto radio;           // the radio goes on (no looping back)
 			printf("MSU: Jump to offset: 0x%X\n", data * 1024);
-			FileSeek(&f_audio, data * 1024, SEEK_SET);
+			if (prog) prog_pos = (uint64_t)data * 1024;
+			else FileSeek(&f_audio, data * 1024, SEEK_SET);
 			// fallthrough
 
 		case 0x34:
 			// Next sector requested
+			if (radio_track) goto radio;
+			if (prog)
+			{
+				if (prog_track < 0) memset(buf, 0, sizeof(buf));
+				else if (!prog->track_read(prog_track, prog_pos, buf, sizeof(buf))) { handled = false; break; }
+				prog_pos += sizeof(buf);
+				msu_send_buf();
+				break;
+			}
 			msu_send_data(&f_audio, 2);
 			break;
+
+		radio:
+			snes_bsx_radio_sector(buf);
+			msu_send_buf();
+			break;
 		}
+		if (handled) last_req = req;
 	}
 	else
 	{
