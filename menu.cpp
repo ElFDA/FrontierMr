@@ -72,6 +72,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "autofire.h"
 #include "joymap_pad.h"
 #include "frontier.h" // FRONTIER
+#include "fe_slot.h" // FRONTIER
 #include "fe_loading.h" // FRONTIER
 
 static void progress_boxes(char *out, int boxes, int value, int max);
@@ -2415,7 +2416,8 @@ void HandleUI(void)
 							if (p[idx] == 'C') idx++;
 
 							int num = (p[idx] >= '0' && p[idx] <= '9') ? p[idx] - '0' : 0;
-							if (!mgl->done && num == mgl->item[mgl->current].index && (p[0] == mgl->item[mgl->current].type)) mgl->item[mgl->current].submenu = selentry;
+							// FRONTIER: a game of Frontier goes to the entry which takes its extension (the numbers change with the cores)
+							if (!mgl->done && fe_mgl_entry(p, num, mgl)) mgl->item[mgl->current].submenu = selentry;
 
 							if ((is_x86() || (is_pcat286() && p[0] == 'S')) &&
 								x86_get_image_name(num))

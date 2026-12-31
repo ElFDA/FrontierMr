@@ -4,7 +4,13 @@ All the releases of Frontier, newest first.
 Each release is on the [Releases page](https://github.com/ElFDA/FrontierMr/releases); the text of
 a release is its entry here.
 
-## v2026.12.31
+## v2026.12.31b
+(In place of v2026.12.31, withdrawn: the same with the first two points added.)
+* **NES, SNES, GBA, 32X and Jaguar games start again** from the lists: with the current cores the core started without
+  the game (a grey or black screen). Also corrected, not tried: Famicom Disk System, NES and SNES music, Atari Lynx,
+  SG-1000, CD-i, NDS, Arcadia, Astrocade, Channel F, VC 4000, Game & Watch.
+* The entry of the core which takes a game is now found from the type of the file too, not only from its number, which
+  changes between the versions of a core: old and new cores both work.
 * **Online play**: play with another MiSTer over the internet or at home, or with a PC running Mesen (NES, SNES).
   The netplay is [misternetplay](https://github.com/vivitheblackmage/misternetplay) v0.9 by **vivitheblackmage**, whom
   we thank: its engine is now inside Frontier's `MiSTer`. For NES, SNES, Game Boy (link cable), GBA (Wireless Adapter)
